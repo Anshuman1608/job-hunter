@@ -9,7 +9,7 @@ Everything runs locally and uses only free tools. See [plan.html](plan.html) for
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Tracker database, CLI, Excel and HTML export | Done |
-| 2 | Resume profile and job search | Not started |
+| 2 | Resume profile and job search | Done |
 | 3 | Applying through a controlled browser | Not started |
 | 4 | Gmail reply sync | Not started |
 | 5 | Skill wiring and extras | Not started |
@@ -21,6 +21,7 @@ Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 ```
 uv sync
 copy config\preferences.example.json config\preferences.json
+copy config\profile.example.json config\profile.json
 uv run python scripts/tracker.py init
 ```
 
@@ -34,6 +35,14 @@ uv run python scripts/tracker.py set-status --app-id 1 --status interview --reas
 uv run python scripts/tracker.py stats
 uv run python scripts/export.py
 ```
+
+## Job search
+
+```nuv run python scripts/search.py --dry-run
+uv run python scripts/search.py
+uv run python scripts/tracker.py jobs --decision new --unscored
+```n
+Sources: Greenhouse, Lever and Ashby company boards listed in `config/companies.json`, plus Remotive, RemoteOK, Arbeitnow, Himalayas and Jobicy. Postings are filtered by title, location tier and experience, deduplicated, given a rule-based pre-score and stored. The final match score follows [skill/reference/scoring.md](skill/reference/scoring.md).
 
 ## Privacy
 

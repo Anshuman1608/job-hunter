@@ -159,7 +159,22 @@ def connect() -> sqlite3.Connection:
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
+    _migrate(con)
     return con
+
+
+# Columns added after the first release: (table, column, type)
+ADDED_COLUMNS = [
+    ("jobs", "pre_score", "INTEGER"),       # rule-based score from search.py
+    ("jobs", "location_tier", "INTEGER"),   # priority tier from preferences.json, 1 = best
+]
+
+
+def _migrate(con) -> None:
+    for table, column, kind in ADDED_COLUMNS:
+        have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
+        if column not in have:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
 def backup(keep: int = 30) -> str | None:

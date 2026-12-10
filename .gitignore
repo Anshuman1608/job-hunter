@@ -3,6 +3,7 @@ data/
 browser-profile/
 config/*.json
 !config/*.example.json
+!config/companies.json
 
 # Secrets
 .env

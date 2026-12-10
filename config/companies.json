@@ -1,0 +1,34 @@
+{
+  "_note": "Company job boards with public JSON feeds. Key = board token, value = display name. Verified live on 2026-12-10. Add a company by finding its token in its careers URL (boards.greenhouse.io/<token>, jobs.lever.co/<token>, jobs.ashbyhq.com/<token>).",
+  "greenhouse": {
+    "okta": "Okta", "zscaler": "Zscaler", "mongodb": "MongoDB", "purestorage": "Pure Storage",
+    "databricks": "Databricks", "stripe": "Stripe", "sigmoid": "Sigmoid", "rubrik": "Rubrik",
+    "highradius": "HighRadius", "coupang": "Coupang", "smartsheet": "Smartsheet", "fivetran": "Fivetran",
+    "celonis": "Celonis", "razorpaysoftwareprivatelimited": "Razorpay", "gitlab": "GitLab",
+    "hackerrank": "HackerRank", "netskope": "Netskope", "toast": "Toast", "agoda": "Agoda",
+    "elastic": "Elastic", "sumologic": "Sumo Logic", "groww": "Groww", "twilio": "Twilio",
+    "commvault": "Commvault", "coinbase": "Coinbase", "airbnb": "Airbnb", "newrelic": "New Relic",
+    "anthropic": "Anthropic", "singlestore": "SingleStore", "datadog": "Datadog", "samsara": "Samsara",
+    "zuora": "Zuora", "druva": "Druva", "neo4j": "Neo4j", "turing": "Turing", "yugabyte": "Yugabyte",
+    "observeai": "Observe.AI", "adyen": "Adyen", "figma": "Figma", "coursera": "Coursera",
+    "scaleai": "Scale AI", "duolingo": "Duolingo", "labelbox": "Labelbox",
+    "cloudflare": "Cloudflare", "vercel": "Vercel", "snorkelai": "Snorkel AI", "workato": "Workato",
+    "intercom": "Intercom", "airtable": "Airtable", "planetscale": "PlanetScale", "netlify": "Netlify"
+  },
+  "lever": {
+    "meesho": "Meesho", "zeta": "Zeta", "mindtickle": "Mindtickle", "nium": "Nium", "fampay": "FamPay",
+    "cred": "CRED", "outreach": "Outreach"
+  },
+  "ashby": {
+    "sarvam": "Sarvam AI", "openai": "OpenAI", "ema": "Ema", "plane": "Plane", "clickhouse": "ClickHouse",
+    "harvey": "Harvey", "elevenlabs": "ElevenLabs", "composio": "Composio", "anyscale": "Anyscale",
+    "atlan": "Atlan", "cognition": "Cognition", "notion": "Notion", "temporal": "Temporal",
+    "writer": "Writer", "deepgram": "Deepgram", "zapier": "Zapier",
+    "cohere": "Cohere", "langchain": "LangChain", "perplexity": "Perplexity", "replit": "Replit",
+    "supabase": "Supabase", "posthog": "PostHog", "sentry": "Sentry", "modal": "Modal",
+    "baseten": "Baseten", "fireworks": "Fireworks AI", "pinecone": "Pinecone", "llamaindex": "LlamaIndex",
+    "n8n": "n8n", "lovable": "Lovable", "factory": "Factory", "dust": "Dust", "warp": "Warp",
+    "airbyte": "Airbyte", "prefect": "Prefect", "hex": "Hex", "vapi": "Vapi", "mercor": "Mercor",
+    "linear": "Linear", "ramp": "Ramp", "decagon": "Decagon", "sierra": "Sierra"
+  }
+}

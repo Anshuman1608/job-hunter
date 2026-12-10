@@ -5,6 +5,7 @@ description = "Local job search, application tracker and Gmail reply sync, drive
 requires-python = ">=3.12"
 dependencies = [
     "openpyxl>=3.1",
+    "pypdf>=5.0",
 ]
 
 [tool.uv]

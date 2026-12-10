@@ -99,12 +99,25 @@ def cmd_jobs(con, a):
         where.append("decision = ?"); params.append(a.decision)
     if a.min_score is not None:
         where.append("match_score >= ?"); params.append(a.min_score)
-    sql = ("SELECT id AS job_id, company, title, location, remote, url, source, posted_date, salary, "
-           "match_score, match_notes, decision, skip_reason, first_seen FROM jobs")
+    if a.unscored:
+        where.append("match_score IS NULL")
+    if a.max_tier is not None:
+        where.append("location_tier <= ?"); params.append(a.max_tier)
+    sql = ("SELECT id AS job_id, company, title, location, location_tier, source, posted_date, salary, "
+           "pre_score, match_score, match_notes, decision, skip_reason, url FROM jobs")
     if where:
         sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY match_score DESC, first_seen DESC LIMIT ?"
+    sql += " ORDER BY COALESCE(match_score, pre_score) DESC, location_tier, first_seen DESC LIMIT ?"
     return [dict(r) for r in con.execute(sql, (*params, a.limit))]
+
+
+def cmd_job(con, a):
+    row = con.execute("SELECT * FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
+    if not row:
+        raise TrackerError(f"No job with id {a.job_id}.")
+    job = dict(row)
+    job.pop("dedupe_key")
+    return job
 
 
 def cmd_apply(con, a):
@@ -326,6 +339,11 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("jobs", cmd_jobs, "list job postings")
     s.add_argument("--decision", choices=["new", "shortlisted", "skipped", "applied"])
     s.add_argument("--min-score", type=int); s.add_argument("--limit", type=int, default=50)
+    s.add_argument("--unscored", action="store_true", help="only jobs Claude has not scored yet")
+    s.add_argument("--max-tier", type=int, help="only jobs in location tiers up to this priority")
+
+    s = add("job", cmd_job, "full detail of one job posting, including its description")
+    s.add_argument("--job-id", type=int, required=True)
 
     s = add("apply", cmd_apply, "record an application for a job")
     s.add_argument("--job-id", type=int, required=True)

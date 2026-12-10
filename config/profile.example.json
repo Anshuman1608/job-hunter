@@ -1,0 +1,19 @@
+{
+  "_note": "Copy to profile.json and fill in from your resume. keywords drive the cheap pre-score: weight 5 = core skill, 3 = solid skill, 1 = familiar.",
+  "name": "Your Name",
+  "email": "you@example.com",
+  "phone": "",
+  "location": "City, Country",
+  "links": { "linkedin": "", "github": "" },
+  "headline": "One-line professional headline",
+  "experience_years": 4,
+  "current_company": "",
+  "current_title": "",
+  "summary": "Two or three sentences used when writing cover letters.",
+  "highlights": ["Concrete achievement with a number", "Another achievement"],
+  "education": [{ "degree": "", "institution": "", "year": "" }],
+  "certifications": [],
+  "target_roles": ["Senior Software Engineer"],
+  "keyword_full_marks": 30,
+  "keywords": { "python": 5, "docker": 1 }
+}
