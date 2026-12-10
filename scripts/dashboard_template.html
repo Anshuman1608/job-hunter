@@ -3,111 +3,248 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job Tracker</title>
+<title>Job search</title>
 <style>
   :root {
     color-scheme: light;
-    --page: #f9f9f9; --surface: #ffffff; --text: #191919; --text-2: #666666;
-    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
-    --series: #257de0; --wash: rgba(37,125,224,0.10);
-    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --neutral: #9c9c9c;
+    --page: #eef1f6; --surface: #ffffff; --ink: #14213a; --ink-2: #5b6578;
+    --grid: #e4e8ef; --axis: #c3cad6; --border: rgba(20,33,58,0.10);
+    --mast: #0e3d7e; --mast-2: #0a2c5e; --mast-ink: #ffffff; --mast-ink-2: #bcd3f5;
+    --series: #257de0; --wash: rgba(37,125,224,0.10); --link: #1b64be;
+    --r1: #84b9f3; --r2: #519ced; --r3: #2370cd; --r4: #1757ac; --r5: #0e3d7e;
+    --h1: #9dc8f7; --h2: #519ced; --h3: #2370cd; --h4: #0e3d7e;
+    --c1: #257de0; --c2: #f47230; --c3: #00b894; --c4: #f2a600; --c5: #ee7fac; --c6: #008a17;
+    --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d; --neutral: #9aa3b2;
+    --display: Bahnschrift, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       color-scheme: dark;
-      --page: #0b0b0b; --surface: #191919; --text: #efefef; --text-2: #9c9c9c;
-      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
-      --series: #338ced; --wash: rgba(51,140,237,0.14); --neutral: #6f6f6f;
+      --page: #0d1117; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #2b2f36; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --mast: #10294d; --mast-2: #0b1d38; --mast-ink: #ffffff; --mast-ink-2: #a9c4ea;
+      --series: #338ced; --wash: rgba(51,140,237,0.14); --link: #6aabf1;
+      --r1: #2370cd; --r2: #338ced; --r3: #6aabf1; --r4: #9dc8f7; --r5: #cce3fd;
+      --h1: #1757ac; --h2: #338ced; --h3: #6aabf1; --h4: #cce3fd;
+      --c1: #338ced; --c2: #e76624; --c3: #00a888; --c4: #d28e05; --c5: #e24d8b; --c6: #0aac23;
+      --neutral: #6b7280;
     }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); color: var(--text);
-    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
-  h1 { margin: 0; font-size: 24px; }
-  .sub { color: var(--text-2); margin: 2px 0 20px; }
-  h2 { font-size: 15px; margin: 0 0 2px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
-  .card .hint { color: var(--text-2); font-size: 12.5px; margin: 0 0 14px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
-  .tile .label { color: var(--text-2); font-size: 12.5px; }
-  .tile .value { font-size: 28px; font-weight: 600; line-height: 1.25; }
-  .tile .foot { color: var(--text-2); font-size: 12px; }
-  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
-  .empty { color: var(--text-2); padding: 12px 0; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.5 var(--body); }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--series); outline-offset: 2px; border-radius: 4px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* masthead */
+  .mast { background: linear-gradient(180deg, var(--mast), var(--mast-2)); color: var(--mast-ink); padding: 30px 0 96px; }
+  .inner { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+  .mast h1 { font: 600 34px/1.1 var(--display); letter-spacing: -0.01em; margin: 0; }
+  .mast p { margin: 6px 0 0; color: var(--mast-ink-2); }
+  .mast .row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 30px; }
+  .fact .v { font: 600 26px/1.1 var(--display); }
+  .fact .l { color: var(--mast-ink-2); font-size: 12.5px; }
+
+  main { margin-top: -72px; padding-bottom: 60px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; }
+  .panel h2 { font: 600 17px/1.3 var(--display); margin: 0; }
+  .panel .hint { color: var(--ink-2); font-size: 12.5px; margin: 2px 0 16px; }
+  .cols { display: grid; gap: 18px; margin-top: 18px; }
+  .cols.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+  .cols.wide-narrow { grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); align-items: start; }
+  .cols.three { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  @media (max-width: 900px) { .cols.wide-narrow { grid-template-columns: 1fr; } }
+  .stack { display: grid; gap: 18px; align-content: start; }
+  .empty { color: var(--ink-2); padding: 6px 0; margin: 0; }
+
+  /* pipeline */
+  .pipeline { box-shadow: 0 10px 30px rgba(10,30,70,0.12); }
+  .stages { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .stage .count { font: 600 40px/1 var(--display); letter-spacing: -0.02em; }
+  .stage .name { color: var(--ink-2); font-size: 13px; margin-top: 4px; }
+  .stage .conv { font-size: 12.5px; color: var(--ink-2); margin-top: 8px; min-height: 19px; }
+  .stage .conv b { color: var(--ink); font-weight: 600; }
+  #stream { display: block; width: 100%; height: 150px; margin: 14px 0 0; }
+  #stream .block { transform-box: fill-box; transform-origin: center; }
+  @media (prefers-reduced-motion: no-preference) {
+    #stream .block { animation: grow .7s cubic-bezier(.2,.7,.2,1) both; }
+    #stream .flow { animation: fade .9s ease both; }
+    @keyframes grow { from { transform: scaleY(0.05); } }
+    @keyframes fade { from { opacity: 0; } }
+  }
+  .caveat { color: var(--ink-2); font-size: 12px; margin: 10px 0 0; }
+  @media (max-width: 720px) {
+    .stage .count { font-size: 26px; } .stage .name { font-size: 11.5px; } .stage .conv { display: none; }
+  }
+
+  /* action list */
+  .actions { list-style: none; margin: 0; padding: 0; }
+  .actions li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--grid); }
+  .actions li:first-child { border-top: 0; padding-top: 0; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral); flex: none; }
+  .pill.interview i { background: var(--good); } .pill.overdue i { background: var(--critical); }
+  .pill.todo i { background: var(--series); } .pill.follow i { background: var(--warning); }
+  .actions .what { color: var(--ink-2); font-size: 13px; }
+  .actions .when { color: var(--ink-2); font-size: 12px; }
+
+  /* heatmap */
+  .heat { display: grid; grid-auto-flow: column; grid-template-rows: 16px repeat(7, 17px); gap: 3px; width: max-content; }
+  .heat .m { font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: visible; }
+  .heat .d { width: 17px; height: 17px; border-radius: 4px; background: var(--grid); }
+  .heat .d.l1 { background: var(--h1); } .heat .d.l2 { background: var(--h2); }
+  .heat .d.l3 { background: var(--h3); } .heat .d.l4 { background: var(--h4); }
+  .heat .d.future { visibility: hidden; }
+  .heatwrap { overflow-x: auto; padding-bottom: 4px; }
+  .scale { display: flex; align-items: center; gap: 4px; color: var(--ink-2); font-size: 11.5px; margin-top: 10px; }
+  .scale span { width: 12px; height: 12px; border-radius: 3px; background: var(--grid); }
 
   /* column chart */
-  .cols { display: flex; align-items: flex-end; gap: 2px; height: 190px; border-bottom: 1px solid var(--axis); padding: 0 4px; }
-  .col { flex: 1 1 0; min-width: 34px; max-width: 90px; height: 100%; display: flex; flex-direction: column;
-    justify-content: flex-end; align-items: center; outline: none; }
-  .col .n { font-size: 12px; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
-  .col .bar { width: 24px; background: var(--series); border-radius: 4px 4px 0 0; min-height: 2px; }
-  .col:hover .bar, .col:focus-visible .bar { filter: brightness(1.15); }
-  .col:hover, .col:focus-visible { background: var(--wash); }
-  .collabels { display: flex; gap: 2px; padding: 6px 4px 0; }
-  .collabels span { flex: 1 1 0; min-width: 34px; max-width: 90px; text-align: center; color: var(--text-2); font-size: 12px; }
+  .colchart { display: flex; align-items: flex-end; gap: 2px; height: 150px; border-bottom: 1px solid var(--axis); }
+  .colchart .col { flex: 1 1 0; max-width: 72px; height: 100%; display: flex; flex-direction: column;
+    justify-content: flex-end; align-items: center; border-radius: 4px 4px 0 0; }
+  .colchart .col:hover, .colchart .col:focus-visible { background: var(--wash); }
+  .colchart .n { font-size: 12px; margin-bottom: 4px; }
+  .colchart .bar { width: 24px; max-width: 70%; background: var(--series); border-radius: 4px 4px 0 0; }
+  .collabels { display: flex; gap: 2px; padding-top: 6px; }
+  .collabels span { flex: 1 1 0; max-width: 72px; text-align: center; color: var(--ink-2); font-size: 11.5px; white-space: nowrap; }
 
   /* horizontal bars */
-  .hrow { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 10px; padding: 5px 4px; border-radius: 4px; outline: none; }
+  .hrow { display: grid; grid-template-columns: var(--label, 150px) 1fr; align-items: center; gap: 10px; padding: 5px 4px; border-radius: 4px; }
   .hrow:hover, .hrow:focus-visible { background: var(--wash); }
-  .hrow .name { color: var(--text-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hrow .track { display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--axis); }
+  .hrow .name { color: var(--ink-2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hrow .track { display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--axis); min-width: 0; }
   .hrow .bar { height: 16px; background: var(--series); border-radius: 0 4px 4px 0; min-width: 2px; }
-  .hrow .n { font-size: 12px; font-variant-numeric: tabular-nums; }
+  .hrow .n { font-size: 12px; white-space: nowrap; }
 
-  details { margin-top: 12px; color: var(--text-2); font-size: 12.5px; }
-  details table { margin-top: 6px; width: auto; }
-  #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--surface); font-size: 12px;
-    padding: 5px 9px; border-radius: 6px; opacity: 0; transition: opacity .08s; z-index: 10; white-space: nowrap; }
+  /* segmented bar */
+  .seg { display: flex; gap: 2px; height: 28px; }
+  .seg div { border-radius: 4px; color: #fff; font-size: 12px; font-weight: 600; padding: 0 8px; line-height: 28px; min-width: 6px; white-space: nowrap; overflow: visible; }
+  .seg div.dark-text { color: #0b0b0b; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 12.5px; color: var(--ink-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 
-  /* tables */
+  /* top openings */
+  .top { list-style: none; margin: 0; padding: 0; }
+  .top li { display: grid; grid-template-columns: 54px 1fr; gap: 14px; align-items: center; padding: 9px 0; border-top: 1px solid var(--grid); }
+  .top li:first-child { border-top: 0; padding-top: 0; }
+  .score { text-align: center; }
+  .score b { font: 600 20px/1 var(--display); display: block; }
+  .score .meter { height: 4px; border-radius: 2px; background: var(--grid); margin-top: 5px; overflow: hidden; }
+  .score .meter i { display: block; height: 100%; background: var(--series); border-radius: 2px; }
+  .top .title { font-weight: 600; }
+  .top .meta { color: var(--ink-2); font-size: 12.5px; }
+
+  /* tables and lists */
   table { width: 100%; border-collapse: collapse; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
-  th { color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
-  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  a { color: var(--series); text-decoration: none; } a:hover { text-decoration: underline; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--ink-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  td.num { white-space: nowrap; }
   .status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral); flex: none; }
   .dot.active { background: var(--series); } .dot.good { background: var(--good); }
   .dot.bad { background: var(--critical); } .dot.warn { background: var(--warning); }
-  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 12px; }
-  input, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--axis);
-    border-radius: 6px; padding: 6px 10px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+  input, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 7px; padding: 7px 10px; }
   input { flex: 1 1 240px; }
   .scroll { overflow-x: auto; }
-  .kind { font-weight: 600; white-space: nowrap; }
+  .feed { list-style: none; margin: 0; padding: 0; }
+  .feed li { padding: 9px 0; border-top: 1px solid var(--grid); }
+  .feed li:first-child { border-top: 0; padding-top: 0; }
+  .feed .meta { color: var(--ink-2); font-size: 12.5px; }
+  details { margin-top: 12px; color: var(--ink-2); font-size: 12.5px; }
+  details table { width: auto; margin-top: 6px; }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); font-size: 12px;
+    padding: 5px 9px; border-radius: 6px; opacity: 0; transition: opacity .08s; z-index: 10; white-space: nowrap; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <h1>Job Tracker</h1>
-  <p class="sub" id="updated"></p>
-
-  <div class="tiles" id="tiles"></div>
-
-  <div class="grid2">
-    <div class="card">
-      <h2>Applications per month</h2>
-      <p class="hint">Number of applications submitted, by month applied</p>
-      <div id="monthChart"></div>
+<header class="mast">
+  <div class="inner row">
+    <div>
+      <h1>Job search</h1>
+      <p id="updated"></p>
     </div>
-    <div class="card">
-      <h2>Applications by current status</h2>
-      <p class="hint">Where each application stands today</p>
-      <div id="statusChart"></div>
+    <div class="facts" id="facts"></div>
+  </div>
+</header>
+
+<main class="inner">
+  <section class="panel pipeline">
+    <h2>From opening to interview</h2>
+    <p class="hint">How many openings made it through each step</p>
+    <div class="stages" id="stages"></div>
+    <svg id="stream" viewBox="0 0 1000 150" preserveAspectRatio="none" role="img" aria-label="Pipeline of openings narrowing from found to interview"></svg>
+    <p class="caveat">Band thickness uses a square-root scale, so small steps stay visible next to large ones. The numbers above are exact.</p>
+  </section>
+
+  <div class="cols wide-narrow">
+    <section class="panel">
+      <h2>Needs you</h2>
+      <p class="hint">Interviews, things to do, and applications worth a follow-up</p>
+      <ul class="actions" id="actions"></ul>
+    </section>
+    <div class="stack">
+      <section class="panel">
+        <h2>Where applications stand</h2>
+        <p class="hint">Every application by its current state</p>
+        <div id="standing"></div>
+      </section>
+      <section class="panel">
+        <h2>Applications by month</h2>
+        <p class="hint">Number sent each month</p>
+        <div id="months"></div>
+      </section>
     </div>
   </div>
 
-  <div class="card" style="margin-bottom:16px">
-    <h2>Action needed</h2>
-    <p class="hint">Interviews coming up, things to do, and applications worth a follow-up</p>
-    <div class="scroll" id="actions"></div>
+  <div class="cols wide-narrow">
+    <section class="panel">
+      <h2>Applications by day</h2>
+      <p class="hint">The last 26 weeks, one square per day</p>
+      <div class="heatwrap"><div class="heat" id="heat"></div></div>
+      <div class="scale" id="scale"></div>
+    </section>
+    <section class="panel">
+      <h2>Replies by source</h2>
+      <p class="hint">Applications sent through each source, and how many got a reply</p>
+      <div id="sources" style="--label: 96px"></div>
+    </section>
   </div>
 
-  <div class="card">
+  <div class="cols wide-narrow">
+    <section class="panel">
+      <h2>Best openings not applied to yet</h2>
+      <p class="hint" id="topHint"></p>
+      <ul class="top" id="top"></ul>
+    </section>
+    <div class="stack">
+      <section class="panel">
+        <h2>Openings waiting, by location</h2>
+        <p class="hint">In your order of preference</p>
+        <div id="tiers" style="--label: 190px"></div>
+      </section>
+      <section class="panel">
+        <h2>Openings waiting, by match score</h2>
+        <p class="hint">How well they fit your resume</p>
+        <div id="bands"></div>
+      </section>
+      <section class="panel">
+        <h2>Where openings come from</h2>
+        <p class="hint">Openings waiting, by the site they were found on</p>
+        <div id="found" style="--label: 96px"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" style="margin-top:18px">
     <h2>All applications</h2>
     <div class="filters">
-      <input id="q" type="search" placeholder="Search company, role, location…" aria-label="Search applications">
+      <input id="q" type="search" placeholder="Search company, role or location" aria-label="Search applications">
       <select id="fStatus" aria-label="Filter by status"><option value="">All statuses</option></select>
       <select id="fMonth" aria-label="Filter by month"><option value="">All months</option></select>
     </div>
@@ -116,8 +253,21 @@
       <tbody id="rows"></tbody>
     </table></div>
     <p class="empty" id="none" hidden>No applications match.</p>
+  </section>
+
+  <div class="cols two">
+    <section class="panel">
+      <h2>Recruiters and HR contacts</h2>
+      <p class="hint">People who have written to you about an application</p>
+      <ul class="feed" id="contacts"></ul>
+    </section>
+    <section class="panel">
+      <h2>Latest emails</h2>
+      <p class="hint">Job-related mail found in your inbox</p>
+      <ul class="feed" id="emails"></ul>
+    </section>
   </div>
-</div>
+</main>
 <div id="tip" role="tooltip"></div>
 
 <script>
@@ -130,23 +280,31 @@ function el(tag, cls, text) {
   if (text !== undefined && text !== null) e.textContent = String(text);
   return e;
 }
+function svg(tag, attrs) {
+  const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
 function link(url, text) {
   if (!/^https?:\/\//i.test(url || "")) return el("span", "", text);
   const a = el("a", "", text); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
   return a;
 }
 const tip = $("tip");
-function hover(node, text) {
-  node.tabIndex = 0;
+function hover(node, text, focusable = true) {
+  if (focusable) node.tabIndex = 0;
   node.setAttribute("aria-label", text);
   const show = (x, y) => { tip.textContent = text; tip.style.opacity = 1;
-    tip.style.left = Math.min(x + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (y - 34) + "px"; };
+    tip.style.left = Math.max(8, Math.min(x + 12, innerWidth - tip.offsetWidth - 8)) + "px"; tip.style.top = Math.max(8, y - 34) + "px"; };
   node.addEventListener("mousemove", e => show(e.clientX, e.clientY));
   node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); show(r.left + r.width / 2, r.top); });
   node.addEventListener("mouseleave", () => tip.style.opacity = 0);
   node.addEventListener("blur", () => tip.style.opacity = 0);
 }
-function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function dataTable(headers, rows) {
   const d = el("details"); d.append(el("summary", "", "Show as table"));
   const t = el("table"), hr = el("tr");
@@ -154,65 +312,194 @@ function dataTable(headers, rows) {
   rows.forEach(r => { const tr = el("tr"); r.forEach((v, i) => tr.append(el("td", i ? "num" : "", v))); t.append(tr); });
   d.append(t); return d;
 }
+function hbars(host, items, tipFn, valueFn) {
+  const max = Math.max(1, ...items.map(x => x.count));
+  items.forEach(x => {
+    const row = el("div", "hrow"), track = el("div", "track"), bar = el("div", "bar");
+    bar.style.width = (x.count / max * 80) + "%";
+    if (!x.count) bar.style.visibility = "hidden";
+    track.append(bar, el("span", "n num", valueFn ? valueFn(x) : x.count));
+    row.append(el("div", "name", x.label), track);
+    hover(row, tipFn(x));
+    host.append(row);
+  });
+}
 
 function render() {
-  if (!DATA) { document.body.textContent = "No data. Run scripts/export.py."; return; }
+  if (!DATA) { document.body.textContent = "No data yet. Run scripts/export.py."; return; }
   const s = DATA.stats;
-  $("updated").textContent = "Updated " + DATA.updated;
+  $("updated").textContent = "Updated " + DATA.updated.replace(" ", " at ");
 
-  [["Applications", s.total_applied, plural(s.jobs_seen, "job") + " reviewed"],
-   ["Awaiting reply", s.awaiting_reply, "applied or acknowledged"],
-   ["Response rate", s.response_rate_pct + "%", s.responded + " of " + s.total_applied + " got a real reply"],
-   ["Reached interview", s.interviewed, s.interview_rate_pct + "% of applications"],
-   ["Offers", s.offers, ""]].forEach(([label, value, foot]) => {
-    const t = el("div", "card tile");
-    t.append(el("div", "label", label), el("div", "value", value), el("div", "foot", foot));
-    $("tiles").append(t);
+  [[s.total_applied, plural(s.total_applied, "application").replace(/^\d+ /, "") + " sent"],
+   [s.awaiting_reply, "waiting for a reply"],
+   [s.response_rate_pct + "%", "got a real reply"],
+   [s.offers, s.offers === 1 ? "offer" : "offers"]].forEach(([v, l]) => {
+    const f = el("div", "fact"); f.append(el("div", "v", v), el("div", "l", l)); $("facts").append(f);
   });
 
-  const mc = $("monthChart");
+  // ---- pipeline
+  const P = DATA.pipeline, maxP = Math.max(1, ...P.map(p => p.count));
+  const thick = n => n ? Math.max(8, Math.sqrt(n / maxP) * 140) : 0;
+  const stream = $("stream"), W = 200, BLOCK = 118, MID = 75;
+  P.forEach((p, i) => {
+    const st = el("div", "stage");
+    st.append(el("div", "count", p.count.toLocaleString("en-IN")), el("div", "name", p.label));
+    const conv = el("div", "conv");
+    if (i && P[i - 1].count) { conv.append(el("b", "", pct(p.count, P[i - 1].count) + "%"), document.createTextNode(" of the step before")); }
+    st.append(conv); $("stages").append(st);
+
+    const h = thick(p.count), x = i * W;
+    if (i < P.length - 1) {
+      const h2 = thick(P[i + 1].count), x1 = x + BLOCK - 4, x2 = x + W + 4, cx = (x1 + x2) / 2;
+      if (h && h2) stream.append(svg("path", { class: "flow", fill: `var(--r${i + 1})`, opacity: 0.22,
+        d: `M${x1},${MID - h / 2} C${cx},${MID - h / 2} ${cx},${MID - h2 / 2} ${x2},${MID - h2 / 2} L${x2},${MID + h2 / 2} C${cx},${MID + h2 / 2} ${cx},${MID + h / 2} ${x1},${MID + h / 2} Z` }));
+    }
+    if (h) {
+      const r = svg("rect", { class: "block", x, y: MID - h / 2, width: BLOCK, height: h, rx: 5, fill: `var(--r${i + 1})` });
+      r.style.animationDelay = (i * 90) + "ms";
+      hover(r, p.label + ": " + p.count.toLocaleString("en-IN"));
+      stream.append(r);
+    } else {
+      stream.append(svg("line", { x1: x, x2: x + BLOCK, y1: MID, y2: MID, stroke: "var(--axis)", "stroke-width": 1 }));
+    }
+  });
+
+  // ---- needs you
+  const ac = $("actions");
+  if (!DATA.actions.length) ac.append(el("li", "empty", "Nothing is waiting on you. New interviews, deadlines and follow-ups will show up here."));
+  const KIND = { "Interview": "interview", "Overdue": "overdue", "To do": "todo", "Follow up": "follow", "Likely ghosted": "" };
+  const stale = DATA.actions.filter(a => a.type === "Likely ghosted");
+  const live = DATA.actions.filter(a => a.type !== "Likely ghosted");
+  const SHOW = 7;
+  live.slice(0, SHOW).forEach(a => {
+    const li = el("li"), pill = el("span", "pill " + (KIND[a.type] || "")), body = el("div"), head = el("div");
+    pill.append(el("i"), el("span", "", a.type));
+    head.append(link(a.link, a.company), document.createTextNode(", " + a.role));
+    body.append(head, el("div", "what", a.what));
+    if (a.when) body.append(el("div", "when num", a.when));
+    li.append(pill, body); ac.append(li);
+  });
+  const more = [];
+  if (live.length > SHOW) more.push(plural(live.length - SHOW, "more item") + " in the Action Needed sheet of the workbook");
+  if (stale.length) more.push(plural(stale.length, "application") + " with no reply for a month or more, likely ghosted");
+  if (more.length) {
+    const li = el("li"), pill = el("span", "pill"); pill.append(el("i"), el("span", "", "Also"));
+    li.append(pill, el("div", "what", more.join("; ") + ".")); ac.append(li);
+  }
+
+  // ---- where applications stand
+  const G = DATA.groups.filter(g => g.count), totalG = G.reduce((n, g) => n + g.count, 0), st = $("standing");
+  if (!totalG) st.append(el("p", "empty", "No applications yet. Run /job-hunt to shortlist and apply."));
+  else {
+    const seg = el("div", "seg"), legend = el("div", "legend");
+    DATA.groups.forEach((g, i) => {
+      if (!g.count) return;
+      const share = g.count / totalG, block = el("div", i === 3 ? "dark-text" : "", share >= 0.07 ? g.count : "");
+      block.style.flex = g.count + " 1 0"; block.style.background = `var(--c${i + 1})`;
+      hover(block, g.label + ": " + plural(g.count, "application") + " (" + Math.round(share * 100) + "%)");
+      seg.append(block);
+      const item = el("span"), sw = el("i"); sw.style.background = `var(--c${i + 1})`;
+      item.append(sw, document.createTextNode(g.label + (share < 0.07 ? " (" + g.count + ")" : "")));
+      legend.append(item);
+    });
+    seg.setAttribute("role", "img");
+    seg.setAttribute("aria-label", G.map(g => g.label + " " + g.count).join(", "));
+    st.append(seg, legend, dataTable(["State", "Applications"], G.map(g => [g.label, g.count])));
+  }
+
+  // ---- heatmap
+  const heat = $("heat"), today = new Date(DATA.today + "T00:00:00"), WEEKS = 26;
+  const start = new Date(today); start.setDate(start.getDate() - ((today.getDay() + 6) % 7) - (WEEKS - 1) * 7);
+  const maxDay = Math.max(1, ...Object.values(DATA.days));
+  const level = n => !n ? 0 : maxDay <= 4 ? Math.min(4, n) : Math.max(1, Math.ceil(n / maxDay * 4));
+  let lastMonth = -1;
+  for (let w = 0; w < WEEKS; w++) {
+    const monday = new Date(start); monday.setDate(start.getDate() + w * 7);
+    const m = el("div", "m", monday.getMonth() !== lastMonth ? MONTHS[monday.getMonth()] : "");
+    lastMonth = monday.getMonth(); heat.append(m);
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(monday); day.setDate(monday.getDate() + d);
+      const n = DATA.days[iso(day)] || 0, cell = el("div", "d" + (day > today ? " future" : n ? " l" + level(n) : ""));
+      if (day <= today) hover(cell, day.getDate() + " " + MONTHS[day.getMonth()] + " " + day.getFullYear() + ": " + (n ? plural(n, "application") : "none"), n > 0);
+      heat.append(cell);
+    }
+  }
+  const scale = $("scale"); scale.append("Fewer");
+  ["", "var(--h1)", "var(--h2)", "var(--h3)", "var(--h4)"].forEach(c => { const sp = el("span"); if (c) sp.style.background = c; scale.append(sp); });
+  scale.append("More");
+
+  // ---- months (gaps filled so a quiet month shows as zero)
+  const mc = $("months"), counts = Object.fromEntries(DATA.months.map(m => [m.key, m.count]));
   if (!DATA.months.length) mc.append(el("p", "empty", "No applications yet."));
   else {
-    const max = Math.max(...DATA.months.map(m => m.count));
-    const cols = el("div", "cols"), labels = el("div", "collabels");
-    DATA.months.forEach(m => {
-      const c = el("div", "col"), bar = el("div", "bar");
-      bar.style.height = (m.count / max * 78) + "%";
-      c.append(el("div", "n", m.count), bar);
-      hover(c, m.label + ": " + plural(m.count, "application"));
-      cols.append(c); labels.append(el("span", "", m.label));
+    const list = []; const [y0, m0] = DATA.months[0].key.split("-").map(Number);
+    for (let d = new Date(y0, m0 - 1, 1); d <= today; d.setMonth(d.getMonth() + 1)) {
+      const key = iso(d).slice(0, 7); list.push({ key, label: MONTHS[d.getMonth()] + " " + String(d.getFullYear()).slice(2), count: counts[key] || 0 });
+    }
+    const shown = list.slice(-12), max = Math.max(1, ...shown.map(m => m.count));
+    const chart = el("div", "colchart"), labels = el("div", "collabels");
+    shown.forEach(m => {
+      const c = el("div", "col"), bar = el("div", "bar"); bar.style.height = (m.count / max * 76) + "%";
+      c.append(el("div", "n num", m.count), bar); hover(c, m.label + ": " + plural(m.count, "application"));
+      chart.append(c); labels.append(el("span", "", m.label));
     });
-    mc.append(cols, labels, dataTable(["Month", "Applications"], DATA.months.map(m => [m.label, m.count])));
+    mc.append(chart, labels, dataTable(["Month", "Applications"], shown.map(m => [m.label, m.count])));
   }
 
-  const sc = $("statusChart");
-  if (!DATA.statuses.length) sc.append(el("p", "empty", "No applications yet."));
-  else {
-    const max = Math.max(...DATA.statuses.map(x => x.count));
-    DATA.statuses.forEach(x => {
-      const row = el("div", "hrow"), track = el("div", "track"), bar = el("div", "bar");
-      bar.style.width = (x.count / max * 82) + "%";
-      track.append(bar, el("span", "n", x.count));
-      row.append(el("div", "name", x.label), track);
-      hover(row, x.label + ": " + plural(x.count, "application") + " (" + Math.round(x.count / s.total_applied * 100) + "%)");
-      sc.append(row);
-    });
-    sc.append(dataTable(["Status", "Applications"], DATA.statuses.map(x => [x.label, x.count])));
-  }
+  // ---- openings
+  const O = DATA.openings;
+  $("topHint").textContent = O.total
+    ? O.total.toLocaleString("en-IN") + " openings are waiting; " + (O.read ? O.read + " have been read and scored" : "none have been read in full yet, so these scores are a first estimate")
+    : "Run /job-hunt search to find openings.";
+  const top = $("top");
+  if (!O.top.length) top.append(el("li", "empty", "No openings stored yet."));
+  O.top.forEach(j => {
+    const li = el("li"), sc = el("div", "score"), meter = el("div", "meter"), fill = el("i"), body = el("div"), title = el("div", "title");
+    fill.style.width = Math.min(100, j.score || 0) + "%"; meter.append(fill);
+    sc.append(el("b", "", j.score ?? "?"), meter);
+    sc.setAttribute("aria-label", "Match score " + j.score + " of 100");
+    title.append(link(j.url, j.title));
+    body.append(title, el("div", "meta", j.company + ", " + j.location + (j.read ? "" : " (not read yet)")));
+    li.append(sc, body); top.append(li);
+  });
+  hbars($("tiers"), O.by_tier, x => x.label + ": " + plural(x.count, "opening"));
+  const bands = $("bands"), maxB = Math.max(1, ...O.by_band.map(b => b.count));
+  const bc = el("div", "colchart"), bl = el("div", "collabels"); bc.style.height = "120px";
+  O.by_band.forEach(b => {
+    const c = el("div", "col"), bar = el("div", "bar"); bar.style.height = (b.count / maxB * 72) + "%";
+    c.append(el("div", "n num", b.count), bar); hover(c, "Score " + b.label + ": " + plural(b.count, "opening"));
+    bc.append(c); bl.append(el("span", "", b.label));
+  });
+  bands.append(bc, bl);
 
-  const ac = $("actions");
-  if (!DATA.actions.length) ac.append(el("p", "empty", "Nothing needs your attention right now."));
-  else {
-    const t = el("table");
-    DATA.actions.forEach(a => {
-      const tr = el("tr"), co = el("td");
-      co.append(link(a.link, a.company));
-      tr.append(el("td", "kind", a.type), el("td", "num", a.when), co, el("td", "", a.role), el("td", "", a.what));
-      t.append(tr);
-    });
-    ac.append(t);
-  }
+  // ---- sources
+  const src = $("sources");
+  if (!DATA.sources.length) src.append(el("p", "empty", "Appears once you have applied somewhere."));
+  else hbars(src, DATA.sources.map(x => ({ label: x.label, count: x.applied, responded: x.responded })),
+    x => x.label + ": " + x.responded + " of " + plural(x.count, "application") + " got a reply",
+    x => x.count + " sent, " + x.responded + " replied");
+  const fnd = $("found");
+  if (!O.by_source.length) fnd.append(el("p", "empty", "No openings stored yet."));
+  else hbars(fnd, O.by_source, x => x.label + ": " + plural(x.count, "opening"));
 
+  // ---- people and mail
+  const cl = $("contacts");
+  if (!DATA.contacts.length) cl.append(el("li", "empty", "No contacts yet. They are saved automatically when a recruiter emails you."));
+  DATA.contacts.forEach(c => {
+    const li = el("li"), a = el("a", "", c.email); a.href = "mailto:" + c.email;
+    li.append(el("div", "", (c.name || c.email) + (c.company ? ", " + c.company : "")));
+    const meta = el("div", "meta"); meta.append(a, document.createTextNode(c.last ? "  last contact " + c.last : ""));
+    li.append(meta); cl.append(li);
+  });
+  const ml = $("emails");
+  if (!DATA.emails.length) ml.append(el("li", "empty", "No job emails logged yet. Run /job-hunt check."));
+  DATA.emails.forEach(e => {
+    const li = el("li");
+    li.append(el("div", "", e.summary || e.subject), el("div", "meta num", [e.when, e.company, e.category].filter(Boolean).join(", ")));
+    ml.append(li);
+  });
+
+  // ---- table
   DATA.statuses.forEach(x => { const o = el("option", "", x.label); o.value = x.key; $("fStatus").append(o); });
   [...DATA.months].reverse().forEach(m => { const o = el("option", "", m.label); o.value = m.key; $("fMonth").append(o); });
   ["q", "fStatus", "fMonth"].forEach(id => $(id).addEventListener("input", renderRows));
@@ -237,6 +524,7 @@ function renderRows() {
     body.append(tr);
   });
   $("none").hidden = list.length > 0;
+  $("none").textContent = DATA.apps.length ? "No applications match." : "No applications yet.";
 }
 render();
 </script>

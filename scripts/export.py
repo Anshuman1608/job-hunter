@@ -100,7 +100,67 @@ def gather(con) -> dict:
     by_company: dict[str, list] = {}
     for c in contacts:
         by_company.setdefault((c["company"] or "").lower(), []).append(c)
+    min_match = prefs.get("min_match_score", 70)
+    tier_label = {t["priority"]: t["label"] for t in (prefs.get("locations") or {}).get("tiers", [])}
+    stats = db.compute_stats(con)
+
+    # Pipeline: every stage is a subset of the one before it.
+    one = lambda sql, *p: con.execute(sql, p).fetchone()[0]
+    found = one("SELECT COUNT(*) FROM jobs")
+    good = one("SELECT COUNT(*) FROM jobs WHERE decision = 'applied' OR COALESCE(match_score, pre_score) >= ?", min_match)
+    pipeline = [
+        {"key": "found", "label": "Openings found", "count": found},
+        {"key": "good", "label": f"Good match ({min_match}+)", "count": good},
+        {"key": "applied", "label": "Applied", "count": stats["total_applied"]},
+        {"key": "replied", "label": "Got a reply", "count": stats["responded"]},
+        {"key": "interview", "label": "Interview", "count": stats["interviewed"]},
+    ]
+
+    days: dict[str, int] = {}
+    for r in con.execute("SELECT substr(applied_at, 1, 10) AS d, COUNT(*) AS n FROM applications "
+                         "WHERE status != 'apply_failed' GROUP BY d"):
+        days[r["d"]] = r["n"]
+
+    by = stats["by_status"]
+    groups = [
+        {"label": "Waiting for a reply", "count": by.get("applied", 0) + by.get("acknowledged", 0)},
+        {"label": "In process", "count": by.get("assessment", 0) + by.get("interview", 0)},
+        {"label": "Offer", "count": by.get("offer", 0) + by.get("accepted", 0)},
+        {"label": "No reply", "count": by.get("ghosted", 0)},
+        {"label": "Rejected", "count": by.get("rejected", 0)},
+        {"label": "Withdrawn", "count": by.get("withdrawn", 0)},
+    ]
+
+    open_jobs = [dict(r) for r in con.execute(
+        "SELECT id, company, title, location, location_tier, source, url, match_score, pre_score, decision, "
+        "COALESCE(match_score, pre_score) AS score FROM jobs WHERE decision IN ('new', 'shortlisted') "
+        "ORDER BY score DESC, location_tier")]
+    bands = [("Below 60", 0, 59), ("60-69", 60, 69), ("70-79", 70, 79), ("80-89", 80, 89), ("90+", 90, 1000)]
+    tiers: dict[str, int] = {}
+    sources: dict[str, int] = {}
+    for j in open_jobs:
+        label = tier_label.get(j["location_tier"], "Other")
+        tiers[label] = tiers.get(label, 0) + 1
+        sources[j["source"] or "unknown"] = sources.get(j["source"] or "unknown", 0) + 1
+    openings = {
+        "total": len(open_jobs),
+        "read": sum(1 for j in open_jobs if j["match_score"] is not None),
+        "by_tier": [{"label": lbl, "count": tiers.get(lbl, 0)} for lbl in tier_label.values()],
+        "by_band": [{"label": lbl, "count": sum(1 for j in open_jobs if j["score"] is not None and lo <= j["score"] <= hi)}
+                    for lbl, lo, hi in bands],
+        "by_source": [{"label": s, "count": n} for s, n in sorted(sources.items(), key=lambda kv: -kv[1])],
+        # best first, but the user's location priority outranks a few points of score
+        "top": [{"id": j["id"], "score": j["score"], "read": j["match_score"] is not None, "company": j["company"],
+                 "title": j["title"], "location": j["location"] or "", "url": j["url"] or "",
+                 "tier": tier_label.get(j["location_tier"], "")}
+                for j in sorted(open_jobs, key=lambda j: (j["location_tier"] or 9, -(j["score"] or 0)))[:10]],
+    }
+
     return {
+        "pipeline": pipeline,
+        "days": days,
+        "groups": groups,
+        "openings": openings,
         "apps": db.applications(con),
         "contacts": contacts,
         "contacts_by_company": by_company,
@@ -116,7 +176,7 @@ def gather(con) -> dict:
         "skipped": [dict(r) for r in con.execute(
             """SELECT first_seen, company, title, location, match_score, decision, skip_reason, source, url
                FROM jobs WHERE decision != 'applied' ORDER BY first_seen DESC""")],
-        "stats": db.compute_stats(con),
+        "stats": stats,
         "due": db.due_items(con, prefs.get("followup_after_days", 7), prefs.get("ghosted_after_days", 30)),
     }
 
@@ -125,7 +185,7 @@ def action_rows(due) -> list[list]:
     rows = []
     for i in due["upcoming_interviews"]:
         rows.append(["Interview", minute(i["scheduled_at"]), i["company"], i["title"],
-                     " · ".join(x for x in (i["round"], i["mode"], i["interviewer"]) if x), i["link"]])
+                     ", ".join(x for x in (i["round"], i["mode"], i["interviewer"]) if x), i["link"]])
     for a in due["next_actions"]:
         rows.append(["Overdue" if a["overdue"] else "To do", day(a["next_action_due"]), a["company"], a["title"],
                      a["next_action"], a["url"]])
@@ -257,6 +317,17 @@ def build_html(d: dict) -> Path:
     stats = d["stats"]
     payload = {
         "updated": db.now()[:16],
+        "today": db.today().isoformat(),
+        "pipeline": d["pipeline"],
+        "days": d["days"],
+        "groups": d["groups"],
+        "openings": d["openings"],
+        "sources": [{"label": s, **v} for s, v in stats["by_source"].items()],
+        "contacts": [{"name": c["name"] or "", "email": c["email"], "company": c["company"] or "",
+                      "role": c["role"] or "", "last": day(c["last_contact"])} for c in d["contacts"][:12]],
+        "emails": [{"when": minute(e["received_at"]), "sender": e["sender"] or "", "subject": e["subject"] or "",
+                    "category": (e["category"] or "").replace("_", " "), "summary": e["summary"] or "",
+                    "company": e["company"] or ""} for e in d["emails"][:10]],
         "stats": stats,
         "months": [{"key": m, "label": dt.datetime.strptime(m, "%Y-%m").strftime("%b %Y"), "count": n}
                    for m, n in stats["by_month"].items()],
