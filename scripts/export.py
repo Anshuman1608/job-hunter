@@ -16,6 +16,7 @@ from openpyxl.chart import BarChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+import dashboard_data
 import db
 
 XLSX_PATH = db.DATA / "Job_Tracker.xlsx"
@@ -162,6 +163,7 @@ def gather(con) -> dict:
     brief = build_brief(con, stats, due, open_jobs, min_match, tier_label, days)
 
     return {
+        "app": dashboard_data.build_payload(con, prefs, stats, due),
         "brief": brief,
         "pipeline": pipeline,
         "days": days,
@@ -425,34 +427,7 @@ def build_xlsx(d: dict) -> Path:
 
 
 def build_html(d: dict) -> Path:
-    stats = d["stats"]
-    payload = {
-        "updated": db.now()[:16],
-        "today": db.today().isoformat(),
-        "todayLabel": f"{db.today().day} {db.today():%B %Y}",
-        "brief": d["brief"],
-        "pipeline": d["pipeline"],
-        "days": d["days"],
-        "groups": d["groups"],
-        "openings": d["openings"],
-        "sources": [{"label": s, **v} for s, v in stats["by_source"].items()],
-        "contacts": [{"name": c["name"] or "", "email": c["email"], "company": c["company"] or "",
-                      "role": c["role"] or "", "last": day(c["last_contact"])} for c in d["contacts"][:12]],
-        "emails": [{"when": minute(e["received_at"]), "sender": e["sender"] or "", "subject": e["subject"] or "",
-                    "category": (e["category"] or "").replace("_", " "), "summary": e["summary"] or "",
-                    "company": e["company"] or ""} for e in d["emails"][:10]],
-        "stats": stats,
-        "months": [{"key": m, "label": dt.datetime.strptime(m, "%Y-%m").strftime("%b %Y"), "count": n}
-                   for m, n in stats["by_month"].items()],
-        "statuses": [{"key": s, "label": STATUS_LABEL[s], "count": n} for s, n in stats["by_status"].items()],
-        "actions": [dict(zip(("type", "when", "company", "role", "what", "link"), r)) for r in action_rows(d["due"])],
-        "apps": [{
-            "id": a["app_id"], "applied": day(a["applied_at"]), "company": a["company"], "role": a["title"],
-            "location": a["location"] or "", "status": a["status"], "statusLabel": STATUS_LABEL.get(a["status"], a["status"]),
-            "updated": day(a["status_updated_at"]), "score": a["match_score"], "source": a["source"] or "",
-            "next": a["next_action"] or "", "url": a["url"] or "",
-        } for a in d["apps"]],
-    }
+    payload = d["app"]
     # "</" must not appear inside the script block; job and email text is untrusted.
     blob = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     HTML_PATH.write_text(TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/null", blob), encoding="utf-8")
