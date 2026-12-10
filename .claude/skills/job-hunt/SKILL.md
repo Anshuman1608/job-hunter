@@ -27,19 +27,20 @@ Config, all local and never committed: `config/preferences.json` (locations, cap
 | `apply <url or job id>` | Apply to that one job and track it. For a URL, add it first with `tracker.py add-job`. |
 | `status` | `tracker.py stats` and `tracker.py due`; report numbers, then what needs the user's attention. |
 | `followup` | Draft follow-up emails for `followups_due` from `tracker.py due`. Drafts only, saved in `data/documents/`. |
-| `check` | Gmail reply sync. Not built yet (Phase 4): say so, and offer to record any reply the user describes. |
+| `check` | Gmail reply sync only: run `scripts/gmail_sync.py` and follow [reference/email-classification.md](reference/email-classification.md), then `export.py` and report. |
 | anything else | Treat as a plain request about the tracker: "I applied to X yesterday", "mark Y rejected", "what's pending?". |
 
 ## Full run
 
 1. `tracker.py backup`, then note the start time.
-2. `tracker.py due --mark-ghosted`. Report upcoming interviews, overdue actions and follow-ups first, since those matter more than new applications.
-3. `search.py`. Report how many new jobs were stored and any source errors; a failed source is not a reason to stop.
-4. Score the new jobs by reading them, following [reference/scoring.md](reference/scoring.md). Read tier 1 locations first.
-5. Show the shortlist as a table: match score, company, role, location, why it fits, main gap, link. Ask which ones to apply to.
-6. Apply to the approved jobs one at a time, following [reference/apply-playbook.md](reference/apply-playbook.md).
-7. `export.py`, then `tracker.py log-run` with the counts.
-8. Finish with a short report: applied, failed (with reasons and links so the user can finish by hand), skipped, and the next actions.
+2. Gmail reply sync, as for `check`. If no app password is stored yet, say so once and carry on with the rest.
+3. `tracker.py due --mark-ghosted`. Report upcoming interviews, overdue actions and follow-ups first, since those matter more than new applications.
+4. `search.py`. Report how many new jobs were stored and any source errors; a failed source is not a reason to stop.
+5. Score the new jobs by reading them, following [reference/scoring.md](reference/scoring.md). Read tier 1 locations first.
+6. Show the shortlist as a table: match score, company, role, location, why it fits, main gap, link. Ask which ones to apply to.
+7. Apply to the approved jobs one at a time, following [reference/apply-playbook.md](reference/apply-playbook.md).
+8. `export.py`, then `tracker.py log-run` with the counts.
+9. Finish with a short report: applied, failed (with reasons and links so the user can finish by hand), skipped, and the next actions.
 
 ## Setup
 
@@ -47,7 +48,8 @@ Config, all local and never committed: `config/preferences.json` (locations, cap
 2. If `config/preferences.json`, `profile.json` or `answers.json` is missing, copy the matching `*.example.json` and fill it in with the user. For the profile, run `scripts/profile.py` and read `data/resume.txt`; record only what the resume says.
 3. Copy the resume PDF into `data/documents/` so the browser can upload it.
 4. Check the browser tools from the `playwright` MCP server are available. If not, the user needs to start Claude Code in this folder and approve the server from `.mcp.json`.
-5. Open the job sites the user wants to use (LinkedIn, Naukri, others) one at a time and ask the user to log in in the open window. You never see or type passwords.
+5. Gmail: run `uv run python scripts/secrets_setup.py check`. If no password is stored, ask the user to create an app password at myaccount.google.com/apppasswords and run `uv run python scripts/secrets_setup.py set` in their own terminal window. The password is typed at a hidden prompt there; never ask for it in chat and never write it to a file.
+6. Open the job sites the user wants to use (LinkedIn, Naukri, others) one at a time and ask the user to log in in the open window. You never see or type passwords.
 
 ## Recording things the user tells you
 

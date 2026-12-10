@@ -11,7 +11,7 @@ Everything runs locally and uses only free tools. See [plan.html](plan.html) for
 | 1 | Tracker database, CLI, Excel and HTML export | Done |
 | 2 | Resume profile and job search | Done |
 | 3 | Applying through a controlled browser | Built, not yet tested on a real application |
-| 4 | Gmail reply sync | Not started |
+| 4 | Gmail reply sync | Built; tested against a fake mailbox, not yet against a real inbox |
 | 5 | Skill wiring and extras | Skill written; extras not started |
 
 ## Setup
@@ -47,6 +47,16 @@ uv run python scripts/search.py
 uv run python scripts/tracker.py jobs --decision new --unscored
 ```n
 Sources: Greenhouse, Lever and Ashby company boards listed in `config/companies.json`, plus Remotive, RemoteOK, Arbeitnow, Himalayas and Jobicy. Postings are filtered by title, location tier and experience, deduplicated, given a rule-based pre-score and stored. The final match score follows [skill/reference/scoring.md](skill/reference/scoring.md).
+
+## Gmail reply sync
+
+Read-only IMAP with a Google app password kept in the system credential store.
+
+```nuv run python scripts/secrets_setup.py set     # run in your own terminal; hidden prompt
+uv run python scripts/gmail_sync.py
+uv run python tests/test_gmail_sync.py         # offline test with a fake mailbox
+```n
+The inbox is opened read-only and messages are fetched without marking them read. Likely job emails are saved under `data/emails/` for Claude to classify, following [email-classification.md](.claude/skills/job-hunt/reference/email-classification.md).
 
 ## Privacy
 

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Local job search, application tracker and Gmail reply sync, driven by a Claude Code skill."
 requires-python = ">=3.12"
 dependencies = [
+    "keyring>=25.7.0",
     "openpyxl>=3.1",
     "pypdf>=5.0",
 ]
