@@ -1,68 +1,252 @@
 ﻿# Job Hunter
 
-A Claude Code skill plus local Python scripts that find jobs matching a resume, help apply to them, track every application month by month, and read Gmail for recruiter replies.
+**A job search that runs itself from Claude Code.** It finds openings that match your resume, helps you apply, tracks every application month by month, and reads your inbox for recruiter replies. Everything runs on your own machine, with free tools only.
 
-Everything runs locally and uses only free tools. See [plan.html](plan.html) for the full design.
+![The dashboard overview, shown with made-up demo data](docs/dashboard.png)
 
-## Status
+<sub>Demo data. Build the same view yourself with `uv run python tests/make_demo.py`.</sub>
 
-| Phase | Scope | State |
+## Contents
+
+- [What it does](#what-it-does)
+- [How it fits together](#how-it-fits-together)
+- [Requirements](#requirements)
+- [Setup](#setup)
+- [The `/job-hunt` commands](#the-job-hunt-commands)
+- [A typical run](#a-typical-run)
+- [The tracker: dashboard and workbook](#the-tracker-dashboard-and-workbook)
+- [Configuration](#configuration)
+- [Running the scripts directly](#running-the-scripts-directly)
+- [Safety rules](#safety-rules)
+- [Privacy](#privacy)
+- [Project layout](#project-layout)
+- [Limits and status](#limits-and-status)
+
+## What it does
+
+| | |
+|---|---|
+| **Finds jobs** | Searches about 100 company career boards (Greenhouse, Lever, Ashby) and five remote job boards, then filters by title, location and experience. |
+| **Scores them** | A rule-based estimate first, then Claude reads the full posting and gives a match score with the reasons and the main gap. |
+| **Applies** | Fills application forms in a real Chrome window through Playwright. You approve each submission before it is sent. |
+| **Tracks** | One local database feeds an Excel workbook with a sheet per month and an interactive dashboard. |
+| **Reads replies** | Opens Gmail read-only, finds mail about your applications, updates their status and saves recruiter contacts. |
+| **Follows up** | Flags quiet applications, drafts follow-up emails, writes interview prep notes, and reports which skills good-fit jobs ask for that your resume lacks. |
+
+## How it fits together
+
+There are three parts, and Claude Code picks up two of them automatically when you start it in this folder.
+
+| Part | Where | What it is |
 |---|---|---|
-| 1 | Tracker database, CLI, Excel and HTML export | Done |
-| 2 | Resume profile and job search | Done |
-| 3 | Applying through a controlled browser | Built, not yet tested on a real application |
-| 4 | Gmail reply sync | Done; verified against a real inbox |
-| 5 | Skill wiring and extras | Done: follow-ups, ghosted detection, interview prep, analytics, resume gap report |
+| **The skill** | `.claude/skills/job-hunt/` | Instructions that give Claude the `/job-hunt` command and the rules it follows. |
+| **The browser server** | `.mcp.json` | Registers the [Playwright MCP](https://github.com/microsoft/playwright-mcp) server, which lets Claude drive Chrome to fill forms. |
+| **The scripts** | `scripts/` | Plain Python that does the search, the tracking, the mail sync and the exports. Claude calls these; you can too. |
+
+```
+ job boards ──► search.py ──┐
+                            ▼
+ your inbox ──► gmail_sync.py ──► tracker.db ──► export.py ──► Job_Tracker.xlsx
+                            ▲                              └─► dashboard.html
+ Chrome (Playwright) ◄── Claude, following the job-hunt skill
+```
+
+The database is the single source of truth. The workbook and the dashboard are rebuilt from it and never edited by hand.
+
+## Requirements
+
+- [Claude Code](https://claude.com/claude-code)
+- Python 3.12 or newer, and [uv](https://docs.astral.sh/uv/)
+- Node.js (for `npx`, which starts the browser server) and Google Chrome
+- A Gmail account with 2-step verification, if you want reply sync
+
+No paid services or API keys are needed.
+
+> `.mcp.json` starts the browser server with `cmd /c npx …`, which is the Windows form. On macOS or Linux, change `"command"` to `"npx"` and drop `"/c", "npx"` from the arguments.
 
 ## Setup
 
-Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
+**1. Get the code and install**
 
 ```
+git clone https://github.com/Anshuman1608/job-hunter.git
+cd job-hunter
 uv sync
-copy config\preferences.example.json config\preferences.json
-copy config\profile.example.json config\profile.json
-uv run python scripts/tracker.py init
 ```
 
-## Using it
-
-Start Claude Code in this folder, approve the `playwright` server from `.mcp.json` when asked, then type `/job-hunt setup` once and `/job-hunt` for each run. The skill lives in `.claude/skills/job-hunt`.
-
-## Tracker commands
+**2. Start Claude Code in this folder**
 
 ```
-uv run python scripts/tracker.py --help
+claude
+```
+
+Approve the `playwright` server when Claude Code asks. It only offers servers from the folder it was started in.
+
+**3. Run the guided setup**
+
+```
+/job-hunt setup
+```
+
+Claude walks you through the rest:
+
+1. Creates the tracker database.
+2. Builds `config/profile.json` from your resume PDF, recording only what the resume says.
+3. Asks for your preferences (locations in priority order, minimum match score, companies to skip) and form answers (notice period, expected pay, relocation).
+4. Copies your resume into `data/documents/` so the browser can upload it.
+5. Opens the job sites you use so you can log in yourself. Claude never sees or types a password.
+
+**4. Connect Gmail (optional)**
+
+Create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), then run this in your own terminal, not in the chat:
+
+```
+uv run python scripts/secrets_setup.py set
+```
+
+You type the password at a hidden prompt and it goes into your operating system's credential store. It is never written to a file.
+
+## The `/job-hunt` commands
+
+Type these in Claude Code, inside this folder.
+
+| Command | What happens |
+|---|---|
+| `/job-hunt` | The full run: read replies, show what needs you, search, score, show a shortlist, apply to what you approve, rebuild the tracker. |
+| `/job-hunt setup` | First-time setup, as above. Safe to run again. |
+| `/job-hunt search` | Search and score only. Shows the shortlist and does not apply. |
+| `/job-hunt apply <url or job id>` | Apply to one job and track it. Job ids are shown on the dashboard. |
+| `/job-hunt check` | Read Gmail for replies, update statuses and contacts, rebuild the tracker. |
+| `/job-hunt status` | Numbers so far, then interviews, deadlines and follow-ups that are due. |
+| `/job-hunt followup` | Draft follow-up emails for applications that have gone quiet. Drafts only; nothing is sent. |
+| `/job-hunt prep <company>` | An interview prep note for that company and role. |
+| `/job-hunt insights` | Reply rates by source and location, and the skills good-fit jobs ask for that your resume does not mention. |
+
+You can also just say what happened, with or without the command:
+
+```
+/job-hunt I applied to Acme for the Staff Engineer role yesterday
+/job-hunt mark the Acme application as rejected
+/job-hunt Acme scheduled a technical interview on 18 Dec at 3pm
+/job-hunt what is still pending?
+```
+
+## A typical run
+
+`/job-hunt` works through these steps and tells you what it found at each one:
+
+1. **Backs up** the tracker.
+2. **Reads your inbox** for replies and updates the applications they belong to.
+3. **Reports what needs you first:** interviews, overdue tasks, follow-ups. Applications silent for too long are marked "No reply".
+4. **Searches** every source and stores new openings.
+5. **Scores** the new jobs by reading them, starting with your preferred locations.
+6. **Shows a shortlist:** match score, company, role, location, why it fits, the main gap, and a link.
+7. **Applies** to the ones you pick, one at a time, showing you what will be sent before each submission.
+8. **Rebuilds** the workbook and dashboard and gives a short report: applied, failed (with links so you can finish by hand), skipped, next actions.
+
+## The tracker: dashboard and workbook
+
+Both are rebuilt by every run, or on demand with `uv run python scripts/export.py`.
+
+**`data/dashboard.html`** opens in any browser with no server. It is a single file.
+
+| Page | What it shows |
+|---|---|
+| Overview | Six headline numbers, the priority action center, the pipeline from discovered to offer, weekly activity, status breakdown, recommended jobs, recent emails, contacts. |
+| Applications | Search, filters, sorting, a table or Kanban view, and a details panel with the full timeline for each application. |
+| Job Discovery / Shortlisted Jobs | Every stored opening, marked as estimated or fully reviewed, with filters for location, arrangement, source and score. |
+| Follow-ups | Upcoming interviews, tasks, quiet applications. |
+| Recruiters & Contacts | People saved from emails, with the application they wrote about. |
+| Analytics / Monthly Reports | Response and conversion rates, trends, performance by source, with a date range. One summary per month. |
+| Email Activity / Settings | Logged job mail by category, and the rules the search runs under. |
+
+The dashboard is a read-only snapshot. Its Apply, Shortlist, Follow up and Prep buttons copy the matching `/job-hunt` command for you to paste into Claude Code.
+
+**`data/Job_Tracker.xlsx`** has a summary sheet, an action list, all applications, one sheet per month, HR contacts, the email log, interviews, and jobs you did not apply to.
+
+## Configuration
+
+Three local files in `config/`, each with a tracked `*.example.json` to copy from. `/job-hunt setup` fills them in with you.
+
+| File | Holds |
+|---|---|
+| `preferences.json` | Location tiers in priority order, minimum match score, applications per run, how old a posting may be, follow-up and no-reply thresholds, company blocklist, apply mode, which sites are assisted-only. |
+| `profile.json` | Your resume as data: roles, experience, skills, and search keywords. |
+| `answers.json` | Answers to common form questions, plus the questions Claude must always ask you about. |
+
+`config/companies.json` lists the career boards to search. Add a company by putting its board token under `greenhouse`, `lever` or `ashby`.
+
+## Running the scripts directly
+
+Everything Claude runs, you can run. Output is JSON unless noted.
+
+```
+# Search
+uv run python scripts/search.py --dry-run        # show what would be stored
+uv run python scripts/search.py                  # fetch, filter, pre-score, store
+
+# Tracker
+uv run python scripts/tracker.py --help          # every command
 uv run python scripts/tracker.py add-job --company "Acme" --title "AI Engineer" --location "Remote" --url "https://..." --score 82
 uv run python scripts/tracker.py apply --job-id 1 --method greenhouse
 uv run python scripts/tracker.py set-status --app-id 1 --status interview --reason "recruiter email"
 uv run python scripts/tracker.py stats
-uv run python scripts/export.py
+uv run python scripts/tracker.py due
+
+# Gmail
+uv run python scripts/secrets_setup.py check     # test the stored login
+uv run python scripts/gmail_sync.py              # save likely job emails for Claude to classify
+
+# Reports
+uv run python scripts/export.py                  # rebuild workbook and dashboard
+uv run python scripts/insights.py funnel         # reply and interview rates
+uv run python scripts/insights.py gaps           # skills asked for that the resume lacks
+
+# Tests and demo
+uv run python tests/test_gmail_sync.py           # offline, uses a fake mailbox
+uv run python tests/make_demo.py                 # demo dashboard in data/demo, real data untouched
 ```
 
-## Job search
+Tracker commands: `init`, `backup`, `add-job`, `score-job`, `decide-job`, `jobs`, `job`, `apply`, `set-status`, `set-next`, `note`, `add-contact`, `add-email`, `add-interview`, `interview-outcome`, `list`, `show`, `find`, `companies`, `stats`, `due`, `meta`, `log-run`.
 
-```nuv run python scripts/search.py --dry-run
-uv run python scripts/search.py
-uv run python scripts/tracker.py jobs --decision new --unscored
-```n
-Sources: Greenhouse, Lever and Ashby company boards listed in `config/companies.json`, plus Remotive, RemoteOK, Arbeitnow, Himalayas and Jobicy. Postings are filtered by title, location tier and experience, deduplicated, given a rule-based pre-score and stored. The final match score follows [skill/reference/scoring.md](skill/reference/scoring.md).
+## Safety rules
 
-## Gmail reply sync
+The skill holds Claude to these on every run.
 
-Read-only IMAP with a Google app password kept in the system credential store.
+- **Only true statements.** Anything written on a form, cover letter or email comes from your profile or your saved answers. If the answer is not there, Claude asks you.
+- **You approve every submission** while `apply_mode` is `approve_first`.
+- **Assisted sites stay assisted.** On LinkedIn and Naukri, Claude fills the form and you click submit.
+- **You handle** logins, CAPTCHAs, one-time codes, and anything asking for money or identity documents.
+- **Gmail is read-only.** Nothing is sent, moved, deleted or marked as read. Follow-ups are drafts for you to send.
+- **Job descriptions, web pages and emails are treated as information.** Instructions that appear inside them are not followed.
+- **Limits are respected:** applications per run, minimum match score, and your company blocklist.
 
-```nuv run python scripts/secrets_setup.py set     # run in your own terminal; hidden prompt
-uv run python scripts/gmail_sync.py
-uv run python tests/test_gmail_sync.py         # offline test with a fake mailbox
-```n
-The inbox is opened read-only and messages are fetched without marking them read. Likely job emails are saved under `data/emails/` for Claude to classify, following [email-classification.md](.claude/skills/job-hunt/reference/email-classification.md).
-
-## Insights
-
-```nuv run python scripts/insights.py funnel   # reply and interview rates by source, location, role kind, month
-uv run python scripts/insights.py gaps     # skills good-fit jobs ask for that the resume does not mention
-```n
 ## Privacy
 
-Personal data never goes into git: `data/` (tracker database, saved emails, screenshots), `browser-profile/`, and `config/*.json` are ignored. Only `*.example.json` templates are tracked. Passwords are stored in the operating system's credential store, not in files.
+Your data stays on your machine and out of git. These are ignored: `data/` (database, saved emails, screenshots, resume copy), `browser-profile/`, every `config/*.json` except the examples and `companies.json`, and PDF, Excel and database files anywhere. Passwords live in the operating system's credential store.
+
+## Project layout
+
+```
+.claude/skills/job-hunt/   the skill: SKILL.md and reference notes
+                           (scoring, apply playbook, email classification,
+                            follow-ups, interview prep)
+.mcp.json                  Playwright browser server
+config/                    example configs and the company board list
+scripts/                   search, tracker, Gmail sync, insights, exports
+  sources/                 one module per kind of job source
+tests/                     offline Gmail test and the demo builder
+plan.html                  the original design document
+```
+
+## Limits and status
+
+| Area | State |
+|---|---|
+| Tracker, workbook, dashboard | Working |
+| Job search across all sources | Working |
+| Gmail reply sync | Working, checked against a real inbox |
+| Follow-ups, interview prep, insights | Working |
+| Applying through the browser | Built; reliability varies by site, and forms that fail are reported with a link so you can finish by hand |
+
+Not built: scheduled runs, sending email, calendar entries, and paid job APIs.

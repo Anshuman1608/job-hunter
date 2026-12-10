@@ -95,6 +95,8 @@ def main() -> None:
                 con.execute("UPDATE applications SET next_action = 'Submit the take-home assessment', "
                             "next_action_due = ? WHERE id = ?", (stamp(today + dt.timedelta(days=3)), app))
     d = export.gather(con)
+    # The demo never shows the real profile.
+    d["app"]["meta"]["user"] = {"name": "Riya Sharma", "first": "Riya", "initials": "RS", "headline": "Senior AI Engineer"}
     con.close()
     print("workbook:", export.build_xlsx(d))
     print("dashboard:", export.build_html(d))
