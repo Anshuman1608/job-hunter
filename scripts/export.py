@@ -156,7 +156,13 @@ def gather(con) -> dict:
                 for j in sorted(open_jobs, key=lambda j: (j["location_tier"] or 9, -(j["score"] or 0)))[:10]],
     }
 
+    for item, j in zip(openings["top"], sorted(open_jobs, key=lambda j: (j["location_tier"] or 9, -(j["score"] or 0)))[:10]):
+        item["source"] = j["source"] or ""
+    due = db.due_items(con, prefs.get("followup_after_days", 7), prefs.get("ghosted_after_days", 30))
+    brief = build_brief(con, stats, due, open_jobs, min_match, tier_label, days)
+
     return {
+        "brief": brief,
         "pipeline": pipeline,
         "days": days,
         "groups": groups,
@@ -177,8 +183,113 @@ def gather(con) -> dict:
             """SELECT first_seen, company, title, location, match_score, decision, skip_reason, source, url
                FROM jobs WHERE decision != 'applied' ORDER BY first_seen DESC""")],
         "stats": stats,
-        "due": db.due_items(con, prefs.get("followup_after_days", 7), prefs.get("ghosted_after_days", 30)),
+        "due": due,
     }
+
+
+def nice_date(ts: str) -> str:
+    d = dt.datetime.strptime(ts[:10], "%Y-%m-%d")
+    return f"{d.day} {d:%b}"
+
+
+def build_brief(con, stats, due, open_jobs, min_match, tier_label, days) -> dict:
+    """The summary line, headline numbers and prioritised next steps shown at the top of the dashboard."""
+    today = db.today()
+    ago = lambda n: (today - dt.timedelta(days=n)).isoformat()
+    in_range = lambda lo, hi: sum(n for d, n in days.items() if lo < d <= hi)
+    last7, prev7 = in_range(ago(7), today.isoformat()), in_range(ago(14), ago(7))
+
+    waiting = db.applications(con, f"a.status IN ({','.join('?' * len(db.WAITING))})", db.WAITING)
+    oldest = max((db.days_since(a["status_updated_at"]) or 0 for a in waiting), default=0)
+    good = [j for j in open_jobs if (j["score"] or 0) >= min_match]
+    good_read = [j for j in good if j["match_score"] is not None]
+    unread = [j for j in open_jobs if j["match_score"] is None]
+    top_tier = min(tier_label) if tier_label else None
+    good_top_tier = sum(1 for j in good if j["location_tier"] == top_tier)
+    interviews = due["upcoming_interviews"]
+    total = stats["total_applied"]
+
+    # ---- weekly series, Monday-start, last 12 weeks
+    monday = today - dt.timedelta(days=today.weekday())
+    weeks = []
+    for w in range(11, -1, -1):
+        start = monday - dt.timedelta(weeks=w)
+        end = start + dt.timedelta(days=6)
+        count = sum(n for d, n in days.items() if start.isoformat() <= d <= end.isoformat())
+        weeks.append({"label": f"{start.day} {start:%b}", "count": count,
+                      "range": f"{start.day} {start:%b} to {end.day} {end:%b}"})
+
+    # ---- headline numbers
+    kpis = [
+        {"label": "Applications sent", "value": total,
+         "note": f"{last7} in the last 7 days, {prev7} the week before"},
+        {"label": "Waiting for a reply", "value": stats["awaiting_reply"],
+         "note": f"longest wait {oldest} days" if waiting else "nothing outstanding"},
+        {"label": "Reply rate", "value": f"{stats['response_rate_pct']:g}%",
+         "note": f"{stats['responded']} of {total} answered" + ("; too few to judge yet" if total < 10 else "")},
+        {"label": "Interviews", "value": stats["interviewed"],
+         "note": (f"next on {nice_date(interviews[0]['scheduled_at'])}, {interviews[0]['company']}"
+                  if interviews else "none scheduled")},
+        {"label": "Offers", "value": stats["offers"], "note": "received so far"},
+        {"label": "Ready to apply", "value": len(good),
+         "note": f"good matches; {good_top_tier} in {tier_label.get(top_tier, 'top tier')}" if good
+                 else "no good matches waiting"},
+    ]
+
+    # ---- next steps, most urgent first
+    job_link = lambda j: {"text": f"{j['company']}: {j['title']}", "url": j["url"] or ""}
+    app_link = lambda a: {"text": f"{a['company']}: {a['title']}", "url": a.get("url") or ""}
+    steps = []
+    if interviews:
+        steps.append({"kind": "Prepare", "title": f"Prepare for {len(interviews)} upcoming interview{'s' * (len(interviews) > 1)}",
+                      "detail": "; ".join(f"{i['company']} on {nice_date(i['scheduled_at'])} at {i['scheduled_at'][11:16]}"
+                                          for i in interviews[:3]) + ". Run /job-hunt prep <company> for notes.",
+                      "links": []})
+    overdue = [a for a in due["next_actions"] if a["overdue"]]
+    pending = [a for a in due["next_actions"] if not a["overdue"]]
+    if overdue:
+        steps.append({"kind": "Overdue", "title": f"{len(overdue)} task{'s' * (len(overdue) > 1)} past the due date",
+                      "detail": "; ".join(f"{a['company']}: {a['next_action']}" for a in overdue[:3]) + ".",
+                      "links": []})
+    if pending:
+        steps.append({"kind": "To do", "title": f"{len(pending)} task{'s' * (len(pending) > 1)} due soon",
+                      "detail": "; ".join(f"{a['company']}: {a['next_action']} (by {nice_date(a['next_action_due'])})"
+                                          if a["next_action_due"] else f"{a['company']}: {a['next_action']}"
+                                          for a in pending[:3]) + ".", "links": []})
+    if good_read:
+        best = sorted(good_read, key=lambda j: (j["location_tier"] or 9, -j["score"]))[:3]
+        steps.append({"kind": "Apply", "title": f"Apply to {len(good_read)} opening{'s' * (len(good_read) > 1)} already read and scored {min_match} or higher",
+                      "detail": "Start with these. Run /job-hunt to apply with your approval.",
+                      "links": [job_link(j) for j in best]})
+    if unread:
+        strong = sum(1 for j in unread if (j["pre_score"] or 0) >= min_match)
+        steps.append({"kind": "Review", "title": f"Review {len(unread)} opening{'s' * (len(unread) > 1)} not read yet",
+                      "detail": f"{strong} look strong on a first estimate. Run /job-hunt search to have them read and scored.",
+                      "links": []})
+    if due["followups_due"]:
+        f = due["followups_due"]
+        steps.append({"kind": "Follow up", "title": f"Follow up on {len(f)} application{'s' * (len(f) > 1)} with no reply",
+                      "detail": "Silent for a week or more. Run /job-hunt followup for drafts.",
+                      "links": [app_link(a) for a in f[:3]]})
+    if due["ghost_candidates"]:
+        g = due["ghost_candidates"]
+        steps.append({"kind": "Close out", "title": f"{len(g)} application{'s' * (len(g) > 1)} silent for a month or more",
+                      "detail": "These will be marked as no reply on the next run.", "links": []})
+    if total and not last7:
+        steps.append({"kind": "Pace", "title": "No applications sent in the last 7 days",
+                      "detail": "Run /job-hunt to pick up the search.", "links": []})
+    if not steps:
+        steps.append({"kind": "Start", "title": "Find openings", "detail": "Run /job-hunt search.", "links": []})
+
+    # ---- one-sentence summary
+    parts = [f"{total} application{'s' * (total != 1)} sent"]
+    parts.append(f"{stats['responded']} answered" if stats["responded"] else "none answered yet" if total else "")
+    if interviews:
+        parts.append(f"next interview on {nice_date(interviews[0]['scheduled_at'])} with {interviews[0]['company']}")
+    tail = (f"{len(good)} good-match openings are ready to apply to, {good_top_tier} of them in "
+            f"{tier_label.get(top_tier, 'your top location tier')}." if good else "No good-match openings are waiting.")
+    headline = ", ".join(p for p in parts if p) + ". " + tail
+    return {"headline": headline, "kpis": kpis, "steps": steps[:6], "weeks": weeks}
 
 
 def action_rows(due) -> list[list]:
@@ -318,6 +429,8 @@ def build_html(d: dict) -> Path:
     payload = {
         "updated": db.now()[:16],
         "today": db.today().isoformat(),
+        "todayLabel": f"{db.today().day} {db.today():%B %Y}",
+        "brief": d["brief"],
         "pipeline": d["pipeline"],
         "days": d["days"],
         "groups": d["groups"],
