@@ -11,8 +11,8 @@ Everything runs locally and uses only free tools. See [plan.html](plan.html) for
 | 1 | Tracker database, CLI, Excel and HTML export | Done |
 | 2 | Resume profile and job search | Done |
 | 3 | Applying through a controlled browser | Built, not yet tested on a real application |
-| 4 | Gmail reply sync | Built; tested against a fake mailbox, not yet against a real inbox |
-| 5 | Skill wiring and extras | Skill written; extras not started |
+| 4 | Gmail reply sync | Done; verified against a real inbox |
+| 5 | Skill wiring and extras | Done: follow-ups, ghosted detection, interview prep, analytics, resume gap report |
 
 ## Setup
 
@@ -58,6 +58,11 @@ uv run python tests/test_gmail_sync.py         # offline test with a fake mailbo
 ```n
 The inbox is opened read-only and messages are fetched without marking them read. Likely job emails are saved under `data/emails/` for Claude to classify, following [email-classification.md](.claude/skills/job-hunt/reference/email-classification.md).
 
+## Insights
+
+```nuv run python scripts/insights.py funnel   # reply and interview rates by source, location, role kind, month
+uv run python scripts/insights.py gaps     # skills good-fit jobs ask for that the resume does not mention
+```n
 ## Privacy
 
 Personal data never goes into git: `data/` (tracker database, saved emails, screenshots), `browser-profile/`, and `config/*.json` are ignored. Only `*.example.json` templates are tracked. Passwords are stored in the operating system's credential store, not in files.

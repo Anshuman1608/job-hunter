@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv run python scripts/tracker.py *)",
+      "Bash(uv run python scripts/search.py *)",
+      "Bash(uv run python scripts/search.py)",
+      "Bash(uv run python scripts/export.py)",
+      "Bash(uv run python scripts/insights.py *)",
+      "Bash(uv run python scripts/insights.py)",
+      "Bash(uv run python scripts/gmail_sync.py *)",
+      "Bash(uv run python scripts/gmail_sync.py)",
+      "Bash(uv run python scripts/profile.py)",
+      "Bash(uv run python scripts/secrets_setup.py check)",
+      "PowerShell(uv run python scripts/tracker.py *)",
+      "PowerShell(uv run python scripts/search.py *)",
+      "PowerShell(uv run python scripts/search.py)",
+      "PowerShell(uv run python scripts/export.py)",
+      "PowerShell(uv run python scripts/insights.py *)",
+      "PowerShell(uv run python scripts/insights.py)",
+      "PowerShell(uv run python scripts/gmail_sync.py *)",
+      "PowerShell(uv run python scripts/gmail_sync.py)",
+      "PowerShell(uv run python scripts/profile.py)",
+      "PowerShell(uv run python scripts/secrets_setup.py check)"
+    ]
+  }
+}

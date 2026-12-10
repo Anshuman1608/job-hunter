@@ -34,12 +34,14 @@ def fetch_json(url: str, timeout: int = 30, retries: int = 2):
 _TAG = re.compile(r"<[^>]+>")
 _BLOCK = re.compile(r"</(p|div|li|h[1-6]|ul|ol|tr)>|<br\s*/?>", re.I)
 _WS = re.compile(r"[ \t\r\f\v]+")
+_HIDDEN = re.compile(r"<(style|script|head)\b.*?</\1\s*>|<!--.*?-->", re.I | re.S)
 
 
 def strip_html(text: str | None) -> str:
     if not text:
         return ""
     text = html.unescape(text)          # some feeds send escaped HTML
+    text = _HIDDEN.sub(" ", text)
     text = _BLOCK.sub("\n", text)
     text = _TAG.sub(" ", text)
     text = html.unescape(text)

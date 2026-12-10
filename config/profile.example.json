@@ -4,16 +4,34 @@
   "email": "you@example.com",
   "phone": "",
   "location": "City, Country",
-  "links": { "linkedin": "", "github": "" },
+  "links": {
+    "linkedin": "",
+    "github": ""
+  },
   "headline": "One-line professional headline",
   "experience_years": 4,
   "current_company": "",
   "current_title": "",
   "summary": "Two or three sentences used when writing cover letters.",
-  "highlights": ["Concrete achievement with a number", "Another achievement"],
-  "education": [{ "degree": "", "institution": "", "year": "" }],
+  "highlights": [
+    "Concrete achievement with a number",
+    "Another achievement"
+  ],
+  "education": [
+    {
+      "degree": "",
+      "institution": "",
+      "year": ""
+    }
+  ],
   "certifications": [],
-  "target_roles": ["Senior Software Engineer"],
+  "target_roles": [
+    "Senior Software Engineer"
+  ],
   "keyword_full_marks": 30,
-  "keywords": { "python": 5, "docker": 1 }
+  "_keywords_note": "Search terms used only to pre-score job descriptions. They are NOT claims about the user: never put a keyword on a form or cover letter unless it also appears in skills, highlights or the resume.",
+  "keywords": {
+    "python": 5,
+    "docker": 1
+  }
 }

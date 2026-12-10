@@ -46,11 +46,20 @@ HIRING_WORDS = re.compile(
 # Bulk mail from job sites that is never a reply to an application.
 NOISE = re.compile(
     r"job alert|jobs? for you|new jobs?|recommended jobs?|jobs? matching|similar jobs|top job picks|"
+    r"jobs? you may be interested|other jobs|you may be a fit|apply now|actively recruiting|"
+    r"jobs? in your network|is looking for|hiring now|just posted|invited to apply|hot jobs?|"
+    r"waiting for you|limited period|offer ends|special offer|exclusive offer|"
     r"is hiring|are hiring|people are looking|profile views?|appeared in \d+ search|who viewed|"
     r"newsletter|digest|webinar|sale\b|% off|invoice|receipt|payment|otp\b|verification code|"
     r"password|security alert|sign-?in attempt|unsubscribe confirmation|premium|connection request|"
     r"invitation to connect|accepted your invitation|birthday|work anniversary|new follower|"
     r"shared a post|commented on|mentioned you", re.I)
+
+
+# Sender mailboxes used only for bulk alerts and digests.
+NOISE_SENDERS = re.compile(r"^(job-?alerts?|jobs-listings|newsletters?|digest|marketing|promotions?|"
+                           r"updates|news|editors?|messages-noreply|notifications-noreply|invitations|"
+                           r"mailers?|opportunities|jobmessenger|offers?|deals)", re.I)
 
 
 def squash(text: str) -> str:
@@ -108,6 +117,9 @@ def why_relevant(sender_name: str, sender_email: str, subject: str, companies: l
     domain = sender_email.rsplit("@", 1)[-1].lower()
     haystack = squash(domain.rsplit(".", 1)[0]) + " " + squash(sender_name) + " " + squash(subject)
     matched = [c for c in companies if c["key"] in haystack]
+    local = sender_email.split("@", 1)[0].lower()
+    if NOISE_SENDERS.search(local):
+        return "", []  # alert mailers name many companies; a match there means nothing
     if NOISE.search(subject) and not matched:
         return "", []
     if matched:

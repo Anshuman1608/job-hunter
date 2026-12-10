@@ -41,6 +41,9 @@ BOX = {
               html="<p>Dear candidate,</p><p>Please pick a <b>slot</b>.</p>"),
     106: make("Naukri <info@naukri.com>", "Recruiters are hiring for roles like yours - premium", "ad"),
     107: make("Bank <alerts@bank.example>", "Your OTP for application login", "123456"),
+    108: make("LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>", "Pure Storage AI Engineer", "alert"),
+    109: make("LinkedIn <jobs-noreply@linkedin.com>", "Sam, apply now to 'Senior AI Engineer at Acme'", "ad"),
+    110: make("LinkedIn <jobs-noreply@linkedin.com>", "Acme Senior Engineer II and 39 other jobs you may be interested in", "ad"),
 }
 
 
@@ -116,7 +119,7 @@ def main():
         assert code == 0, out
         picked = {p["uid"] for p in out["preview"]}
         assert picked == {101, 103, 105}, f"wrong messages picked: {picked}"
-        assert out["messages_examined"] == 7
+        assert out["messages_examined"] == len(BOX)
 
         pending = json.load(open(glob.glob(os.path.join(tmp, "emails", "pending-*.json"))[0], encoding="utf-8"))
         by_uid = {e["uid"]: e for e in pending["emails"]}
