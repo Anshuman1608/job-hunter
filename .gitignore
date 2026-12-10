@@ -1,0 +1,29 @@
+# Personal data: never commit
+data/
+browser-profile/
+config/*.json
+!config/*.example.json
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.secret
+secrets.*
+credentials*.json
+token*.json
+
+# Resume and documents
+*.pdf
+*.docx
+*.eml
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Generated
+*.xlsx
+*.db

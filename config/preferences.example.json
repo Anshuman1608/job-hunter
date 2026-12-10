@@ -1,0 +1,29 @@
+{
+  "resume_path": "C:\\path\\to\\your_resume.pdf",
+  "apply_mode": "approve_first",
+  "min_match_score": 70,
+  "max_applications_per_run": 10,
+  "max_posting_age_days": 21,
+  "followup_after_days": 7,
+  "ghosted_after_days": 30,
+  "locations": {
+    "note": "Priority order. Jobs outside these tiers are filtered out. location_score is out of 15.",
+    "tiers": [
+      { "priority": 1, "label": "Remote", "location_score": 15, "match": ["remote", "work from home", "wfh"] },
+      { "priority": 2, "label": "City A", "location_score": 10, "match": ["city a"] }
+    ]
+  },
+  "company_blocklist": ["Your current employer"],
+  "company_wishlist": [],
+  "target_roles": null,
+  "excluded_roles": null,
+  "current_ctc": null,
+  "expected_ctc": null,
+  "notice_period_days": null,
+  "sites": {
+    "linkedin": "assisted",
+    "naukri": "assisted"
+  },
+  "followup_emails": "draft_only",
+  "gmail": { "method": "imap", "address": "you@example.com" }
+}

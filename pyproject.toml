@@ -1,0 +1,11 @@
+[project]
+name = "job-hunter"
+version = "0.1.0"
+description = "Local job search, application tracker and Gmail reply sync, driven by a Claude Code skill."
+requires-python = ">=3.12"
+dependencies = [
+    "openpyxl>=3.1",
+]
+
+[tool.uv]
+package = false
