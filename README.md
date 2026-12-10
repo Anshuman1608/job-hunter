@@ -1,4 +1,4 @@
-# Job Hunter
+﻿# Job Hunter
 
 A Claude Code skill plus local Python scripts that find jobs matching a resume, help apply to them, track every application month by month, and read Gmail for recruiter replies.
 
@@ -8,7 +8,7 @@ Everything runs locally and uses only free tools. See [plan.html](plan.html) for
 
 | Phase | Scope | State |
 |---|---|---|
-| 1 | Tracker database, CLI, Excel and HTML export | In progress |
+| 1 | Tracker database, CLI, Excel and HTML export | Done |
 | 2 | Resume profile and job search | Not started |
 | 3 | Applying through a controlled browser | Not started |
 | 4 | Gmail reply sync | Not started |
@@ -32,6 +32,7 @@ uv run python scripts/tracker.py add-job --company "Acme" --title "AI Engineer" 
 uv run python scripts/tracker.py apply --job-id 1 --method greenhouse
 uv run python scripts/tracker.py set-status --app-id 1 --status interview --reason "recruiter email"
 uv run python scripts/tracker.py stats
+uv run python scripts/export.py
 ```
 
 ## Privacy

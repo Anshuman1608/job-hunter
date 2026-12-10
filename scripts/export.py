@@ -1,0 +1,294 @@
+"""Build the Excel workbook and HTML dashboard from the tracker database.
+
+    uv run python scripts/export.py
+
+Both files are regenerated from scratch on every run; the database is the source of truth.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import sys
+from pathlib import Path
+
+from openpyxl import Workbook
+from openpyxl.chart import BarChart, Reference
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+import db
+
+XLSX_PATH = db.DATA / "Job_Tracker.xlsx"
+HTML_PATH = db.DATA / "dashboard.html"
+TEMPLATE = Path(__file__).with_name("dashboard_template.html")
+
+STATUS_LABEL = {
+    "applied": "Applied", "acknowledged": "Acknowledged", "assessment": "Assessment",
+    "interview": "Interview", "offer": "Offer", "accepted": "Accepted", "rejected": "Rejected",
+    "withdrawn": "Withdrawn", "ghosted": "No reply (ghosted)", "apply_failed": "Apply failed",
+}
+STATUS_FILL = {
+    "applied": "E8EEF9", "acknowledged": "DCE9FB", "assessment": "FFF1CC", "interview": "FFE2B8",
+    "offer": "D3F0D8", "accepted": "B7E4BF", "rejected": "F9D6D6", "withdrawn": "E6E6E6",
+    "ghosted": "EDEDED", "apply_failed": "F3D9E6",
+}
+HEADER_FILL = PatternFill("solid", fgColor="1F3864")
+HEADER_FONT = Font(bold=True, color="FFFFFF")
+THIN = Side(style="thin", color="D9D9D9")
+BORDER = Border(bottom=THIN)
+
+
+def safe(value):
+    """Stop text from job posts or emails being read by Excel as a formula."""
+    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + value
+    return value
+
+
+def day(ts: str | None) -> str:
+    return ts[:10] if ts else ""
+
+
+def minute(ts: str | None) -> str:
+    return ts[:16] if ts else ""
+
+
+def write_table(ws, headers, rows, widths, start_row=1, status_col=None, link_col=None, wrap_cols=()):
+    for c, h in enumerate(headers, 1):
+        cell = ws.cell(row=start_row, column=c, value=h)
+        cell.fill, cell.font = HEADER_FILL, HEADER_FONT
+        cell.alignment = Alignment(vertical="center")
+    for r, row in enumerate(rows, start_row + 1):
+        for c, value in enumerate(row, 1):
+            cell = ws.cell(row=r, column=c, value=safe(value))
+            cell.border = BORDER
+            cell.alignment = Alignment(vertical="top", wrap_text=(c - 1) in wrap_cols)
+            if link_col is not None and c - 1 == link_col and isinstance(value, str) \
+                    and value.startswith(("http://", "https://")):
+                cell.hyperlink = value
+                cell.font = Font(color="0563C1", underline="single")
+        if status_col is not None:
+            label = row[status_col]
+            key = next((k for k, v in STATUS_LABEL.items() if v == label), None)
+            if key:
+                ws.cell(row=r, column=status_col + 1).fill = PatternFill("solid", fgColor=STATUS_FILL[key])
+    for c, w in enumerate(widths, 1):
+        ws.column_dimensions[get_column_letter(c)].width = w
+    ws.freeze_panes = ws.cell(row=start_row + 1, column=1)
+    last = start_row + max(len(rows), 1)
+    ws.auto_filter.ref = f"A{start_row}:{get_column_letter(len(headers))}{last}"
+
+
+APP_HEADERS = ["ID", "Applied on", "Company", "Role", "Location", "Status", "Last update", "Match",
+               "Source", "Method", "Next action", "Due", "HR contact", "Notes", "Job link"]
+APP_WIDTHS = [6, 12, 24, 34, 20, 20, 12, 8, 14, 14, 30, 12, 30, 40, 45]
+
+
+def app_row(a, contacts_by_company):
+    people = contacts_by_company.get((a["company"] or "").lower(), [])
+    contact = "; ".join(f"{p['name'] or ''} <{p['email']}>".strip() for p in people)
+    return [a["app_id"], day(a["applied_at"]), a["company"], a["title"], a["location"],
+            STATUS_LABEL.get(a["status"], a["status"]), day(a["status_updated_at"]), a["match_score"],
+            a["source"], a["method"], a["next_action"], day(a["next_action_due"]), contact,
+            a["notes"], a["url"]]
+
+
+def gather(con) -> dict:
+    prefs_path = db.ROOT / "config" / "preferences.json"
+    prefs = json.loads(prefs_path.read_text(encoding="utf-8")) if prefs_path.exists() else {}
+    contacts = [dict(r) for r in con.execute("SELECT * FROM contacts ORDER BY company, name")]
+    by_company: dict[str, list] = {}
+    for c in contacts:
+        by_company.setdefault((c["company"] or "").lower(), []).append(c)
+    return {
+        "apps": db.applications(con),
+        "contacts": contacts,
+        "contacts_by_company": by_company,
+        "emails": [dict(r) for r in con.execute(
+            """SELECT e.received_at, e.sender, e.subject, e.category, e.summary, e.saved_path,
+                      j.company, j.title, e.application_id
+               FROM emails e LEFT JOIN applications a ON a.id = e.application_id
+               LEFT JOIN jobs j ON j.id = a.job_id ORDER BY e.received_at DESC""")],
+        "interviews": [dict(r) for r in con.execute(
+            """SELECT i.scheduled_at, i.round, i.mode, i.link, i.interviewer, i.outcome, j.company, j.title
+               FROM interviews i JOIN applications a ON a.id = i.application_id
+               JOIN jobs j ON j.id = a.job_id ORDER BY i.scheduled_at DESC""")],
+        "skipped": [dict(r) for r in con.execute(
+            """SELECT first_seen, company, title, location, match_score, decision, skip_reason, source, url
+               FROM jobs WHERE decision != 'applied' ORDER BY first_seen DESC""")],
+        "stats": db.compute_stats(con),
+        "due": db.due_items(con, prefs.get("followup_after_days", 7), prefs.get("ghosted_after_days", 30)),
+    }
+
+
+def action_rows(due) -> list[list]:
+    rows = []
+    for i in due["upcoming_interviews"]:
+        rows.append(["Interview", minute(i["scheduled_at"]), i["company"], i["title"],
+                     " · ".join(x for x in (i["round"], i["mode"], i["interviewer"]) if x), i["link"]])
+    for a in due["next_actions"]:
+        rows.append(["Overdue" if a["overdue"] else "To do", day(a["next_action_due"]), a["company"], a["title"],
+                     a["next_action"], a["url"]])
+    for a in due["followups_due"]:
+        rows.append(["Follow up", "", a["company"], a["title"],
+                     f"No reply for {a['days_idle']} days since {STATUS_LABEL[a['status']].lower()}", a["url"]])
+    for a in due["ghost_candidates"]:
+        rows.append(["Likely ghosted", "", a["company"], a["title"],
+                     f"No reply for {a['days_idle']} days", a["url"]])
+    return rows
+
+
+def build_xlsx(d: dict) -> Path:
+    wb = Workbook()
+    stats = d["stats"]
+
+    # ---- Dashboard
+    ws = wb.active
+    ws.title = "Dashboard"
+    ws["A1"] = "Job Application Tracker"
+    ws["A1"].font = Font(bold=True, size=18, color="1F3864")
+    ws["A2"] = f"Updated {db.now()[:16]}"
+    ws["A2"].font = Font(color="7F7F7F")
+    tiles = [("Applications", stats["total_applied"]), ("Awaiting reply", stats["awaiting_reply"]),
+             ("Got a response", stats["responded"]), ("Response rate", f"{stats['response_rate_pct']}%"),
+             ("Reached interview", stats["interviewed"]), ("Interview rate", f"{stats['interview_rate_pct']}%"),
+             ("Offers", stats["offers"]), ("Failed attempts", stats["apply_failed"])]
+    for i, (label, value) in enumerate(tiles):
+        r = 4 + i
+        ws.cell(row=r, column=1, value=label)
+        cell = ws.cell(row=r, column=2, value=value)
+        cell.font = Font(bold=True, size=12)
+        cell.alignment = Alignment(horizontal="right")
+
+    def small_table(top, col, title, headers, rows):
+        ws.cell(row=top, column=col, value=title).font = Font(bold=True, size=12, color="1F3864")
+        for c, h in enumerate(headers):
+            cell = ws.cell(row=top + 1, column=col + c, value=h)
+            cell.fill, cell.font = HEADER_FILL, HEADER_FONT
+        for r, row in enumerate(rows, top + 2):
+            for c, v in enumerate(row):
+                ws.cell(row=r, column=col + c, value=safe(v)).border = BORDER
+        return top + 2, top + 1 + len(rows)
+
+    months = list(stats["by_month"].items())
+    first, last = small_table(4, 4, "Applications per month", ["Month", "Applications"], months)
+    small_table(4, 7, "By current status", ["Status", "Count"],
+                [(STATUS_LABEL[s], n) for s, n in stats["by_status"].items()])
+    small_table(4, 10, "By source", ["Source", "Applied", "Responded"],
+                [(s, v["applied"], v["responded"]) for s, v in stats["by_source"].items()])
+    if months:
+        chart = BarChart()
+        chart.type, chart.style = "col", 10
+        chart.title, chart.legend = "Applications per month", None
+        chart.y_axis.title, chart.y_axis.majorGridlines = "Applications", None
+        chart.add_data(Reference(ws, min_col=5, min_row=first - 1, max_row=last), titles_from_data=True)
+        chart.set_categories(Reference(ws, min_col=4, min_row=first, max_row=last))
+        chart.height, chart.width = 7.5, 16
+        ws.add_chart(chart, f"A{max(14, last + 3)}")
+    for col, w in zip("ABCDEFGHIJKL", [22, 14, 3, 12, 14, 3, 22, 8, 3, 16, 10, 12]):
+        ws.column_dimensions[col].width = w
+
+    # ---- Action Needed
+    ws = wb.create_sheet("Action Needed")
+    write_table(ws, ["Type", "When", "Company", "Role", "What", "Link"], action_rows(d["due"]),
+                [16, 18, 24, 34, 50, 45], link_col=5, wrap_cols=(4,))
+
+    # ---- All Applications
+    ws = wb.create_sheet("All Applications")
+    write_table(ws, APP_HEADERS, [app_row(a, d["contacts_by_company"]) for a in d["apps"]], APP_WIDTHS,
+                status_col=5, link_col=14, wrap_cols=(10, 13))
+
+    # ---- One sheet per month, newest first
+    by_month: dict[str, list] = {}
+    for a in d["apps"]:
+        by_month.setdefault(a["applied_at"][:7], []).append(a)
+    for month in sorted(by_month, reverse=True):
+        apps = by_month[month]
+        ws = wb.create_sheet(month)
+        name = dt.datetime.strptime(month, "%Y-%m").strftime("%B %Y")
+        ok = [a for a in apps if a["status"] != "apply_failed"]
+        count = lambda *st: sum(1 for a in ok if a["status"] in st)
+        ws["A1"] = name
+        ws["A1"].font = Font(bold=True, size=14, color="1F3864")
+        ws["A2"] = (f"Applied: {len(ok)}   |   Awaiting reply: {count(*db.WAITING)}   |   "
+                    f"In process: {count('assessment', 'interview')}   |   Offers: {count('offer', 'accepted')}   |   "
+                    f"Rejected: {count('rejected')}   |   No reply: {count('ghosted')}")
+        write_table(ws, APP_HEADERS, [app_row(a, d["contacts_by_company"]) for a in apps], APP_WIDTHS,
+                    start_row=4, status_col=5, link_col=14, wrap_cols=(10, 13))
+
+    # ---- HR Contacts
+    ws = wb.create_sheet("HR Contacts")
+    write_table(ws, ["Name", "Email", "Phone", "Company", "Role", "First seen", "Last contact", "Notes"],
+                [[c["name"], c["email"], c["phone"], c["company"], c["role"], day(c["first_seen"]),
+                  day(c["last_contact"]), c["notes"]] for c in d["contacts"]],
+                [24, 34, 16, 24, 18, 12, 12, 40], wrap_cols=(7,))
+
+    # ---- Email Log
+    ws = wb.create_sheet("Email Log")
+    write_table(ws, ["Received", "From", "Subject", "Category", "Summary", "Company", "Role", "Saved file"],
+                [[minute(e["received_at"]), e["sender"], e["subject"], (e["category"] or "").replace("_", " "),
+                  e["summary"], e["company"], e["title"], e["saved_path"]] for e in d["emails"]],
+                [17, 32, 44, 18, 60, 22, 30, 40], wrap_cols=(4,))
+
+    # ---- Interviews
+    ws = wb.create_sheet("Interviews")
+    write_table(ws, ["When", "Company", "Role", "Round", "Mode", "Interviewer", "Outcome", "Link"],
+                [[minute(i["scheduled_at"]), i["company"], i["title"], i["round"], i["mode"], i["interviewer"],
+                  i["outcome"], i["link"]] for i in d["interviews"]],
+                [17, 24, 34, 18, 14, 24, 24, 45], link_col=7)
+
+    # ---- Jobs not applied to
+    ws = wb.create_sheet("Not Applied")
+    write_table(ws, ["First seen", "Company", "Role", "Location", "Match", "Decision", "Reason", "Source", "Job link"],
+                [[day(j["first_seen"]), j["company"], j["title"], j["location"], j["match_score"], j["decision"],
+                  j["skip_reason"], j["source"], j["url"]] for j in d["skipped"]],
+                [12, 24, 34, 20, 8, 12, 40, 14, 45], link_col=8, wrap_cols=(6,))
+
+    target = XLSX_PATH
+    try:
+        wb.save(target)
+    except PermissionError:  # workbook is open in Excel
+        target = XLSX_PATH.with_name(f"Job_Tracker_{dt.datetime.now():%Y%m%d-%H%M%S}.xlsx")
+        wb.save(target)
+    return target
+
+
+def build_html(d: dict) -> Path:
+    stats = d["stats"]
+    payload = {
+        "updated": db.now()[:16],
+        "stats": stats,
+        "months": [{"key": m, "label": dt.datetime.strptime(m, "%Y-%m").strftime("%b %Y"), "count": n}
+                   for m, n in stats["by_month"].items()],
+        "statuses": [{"key": s, "label": STATUS_LABEL[s], "count": n} for s, n in stats["by_status"].items()],
+        "actions": [dict(zip(("type", "when", "company", "role", "what", "link"), r)) for r in action_rows(d["due"])],
+        "apps": [{
+            "id": a["app_id"], "applied": day(a["applied_at"]), "company": a["company"], "role": a["title"],
+            "location": a["location"] or "", "status": a["status"], "statusLabel": STATUS_LABEL.get(a["status"], a["status"]),
+            "updated": day(a["status_updated_at"]), "score": a["match_score"], "source": a["source"] or "",
+            "next": a["next_action"] or "", "url": a["url"] or "",
+        } for a in d["apps"]],
+    }
+    # "</" must not appear inside the script block; job and email text is untrusted.
+    blob = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    HTML_PATH.write_text(TEMPLATE.read_text(encoding="utf-8").replace("/*__DATA__*/null", blob), encoding="utf-8")
+    return HTML_PATH
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    con = db.connect()
+    try:
+        d = gather(con)
+    finally:
+        con.close()
+    result = {"workbook": str(build_xlsx(d)), "dashboard": str(build_html(d)),
+              "applications": len(d["apps"])}
+    if result["workbook"] != str(XLSX_PATH):
+        result["warning"] = "Job_Tracker.xlsx is open in Excel, so a timestamped copy was written instead."
+    print(json.dumps(result, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

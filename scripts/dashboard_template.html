@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Tracker</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --text: #191919; --text-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+    --series: #257de0; --wash: rgba(37,125,224,0.10);
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d; --neutral: #9c9c9c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --text: #efefef; --text-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+      --series: #338ced; --wash: rgba(51,140,237,0.14); --neutral: #6f6f6f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+  h1 { margin: 0; font-size: 24px; }
+  .sub { color: var(--text-2); margin: 2px 0 20px; }
+  h2 { font-size: 15px; margin: 0 0 2px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+  .card .hint { color: var(--text-2); font-size: 12.5px; margin: 0 0 14px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile .label { color: var(--text-2); font-size: 12.5px; }
+  .tile .value { font-size: 28px; font-weight: 600; line-height: 1.25; }
+  .tile .foot { color: var(--text-2); font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .empty { color: var(--text-2); padding: 12px 0; }
+
+  /* column chart */
+  .cols { display: flex; align-items: flex-end; gap: 2px; height: 190px; border-bottom: 1px solid var(--axis); padding: 0 4px; }
+  .col { flex: 1 1 0; min-width: 34px; max-width: 90px; height: 100%; display: flex; flex-direction: column;
+    justify-content: flex-end; align-items: center; outline: none; }
+  .col .n { font-size: 12px; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+  .col .bar { width: 24px; background: var(--series); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .col:hover .bar, .col:focus-visible .bar { filter: brightness(1.15); }
+  .col:hover, .col:focus-visible { background: var(--wash); }
+  .collabels { display: flex; gap: 2px; padding: 6px 4px 0; }
+  .collabels span { flex: 1 1 0; min-width: 34px; max-width: 90px; text-align: center; color: var(--text-2); font-size: 12px; }
+
+  /* horizontal bars */
+  .hrow { display: grid; grid-template-columns: 140px 1fr; align-items: center; gap: 10px; padding: 5px 4px; border-radius: 4px; outline: none; }
+  .hrow:hover, .hrow:focus-visible { background: var(--wash); }
+  .hrow .name { color: var(--text-2); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hrow .track { display: flex; align-items: center; gap: 8px; border-left: 1px solid var(--axis); }
+  .hrow .bar { height: 16px; background: var(--series); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hrow .n { font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  details { margin-top: 12px; color: var(--text-2); font-size: 12.5px; }
+  details table { margin-top: 6px; width: auto; }
+  #tip { position: fixed; pointer-events: none; background: var(--text); color: var(--surface); font-size: 12px;
+    padding: 5px 9px; border-radius: 6px; opacity: 0; transition: opacity .08s; z-index: 10; white-space: nowrap; }
+
+  /* tables */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  a { color: var(--series); text-decoration: none; } a:hover { text-decoration: underline; }
+  .status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral); flex: none; }
+  .dot.active { background: var(--series); } .dot.good { background: var(--good); }
+  .dot.bad { background: var(--critical); } .dot.warn { background: var(--warning); }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 12px; }
+  input, select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--axis);
+    border-radius: 6px; padding: 6px 10px; }
+  input { flex: 1 1 240px; }
+  .scroll { overflow-x: auto; }
+  .kind { font-weight: 600; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Job Tracker</h1>
+  <p class="sub" id="updated"></p>
+
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Applications per month</h2>
+      <p class="hint">Number of applications submitted, by month applied</p>
+      <div id="monthChart"></div>
+    </div>
+    <div class="card">
+      <h2>Applications by current status</h2>
+      <p class="hint">Where each application stands today</p>
+      <div id="statusChart"></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:16px">
+    <h2>Action needed</h2>
+    <p class="hint">Interviews coming up, things to do, and applications worth a follow-up</p>
+    <div class="scroll" id="actions"></div>
+  </div>
+
+  <div class="card">
+    <h2>All applications</h2>
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search company, role, location…" aria-label="Search applications">
+      <select id="fStatus" aria-label="Filter by status"><option value="">All statuses</option></select>
+      <select id="fMonth" aria-label="Filter by month"><option value="">All months</option></select>
+    </div>
+    <div class="scroll"><table>
+      <thead><tr><th>Applied</th><th>Company</th><th>Role</th><th>Location</th><th>Status</th><th>Updated</th><th>Match</th><th>Source</th><th>Next action</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <p class="empty" id="none" hidden>No applications match.</p>
+  </div>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const DATA = /*__DATA__*/null;
+
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined && text !== null) e.textContent = String(text);
+  return e;
+}
+function link(url, text) {
+  if (!/^https?:\/\//i.test(url || "")) return el("span", "", text);
+  const a = el("a", "", text); a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+  return a;
+}
+const tip = $("tip");
+function hover(node, text) {
+  node.tabIndex = 0;
+  node.setAttribute("aria-label", text);
+  const show = (x, y) => { tip.textContent = text; tip.style.opacity = 1;
+    tip.style.left = Math.min(x + 12, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (y - 34) + "px"; };
+  node.addEventListener("mousemove", e => show(e.clientX, e.clientY));
+  node.addEventListener("focus", () => { const r = node.getBoundingClientRect(); show(r.left + r.width / 2, r.top); });
+  node.addEventListener("mouseleave", () => tip.style.opacity = 0);
+  node.addEventListener("blur", () => tip.style.opacity = 0);
+}
+function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+function dataTable(headers, rows) {
+  const d = el("details"); d.append(el("summary", "", "Show as table"));
+  const t = el("table"), hr = el("tr");
+  headers.forEach(h => hr.append(el("th", "", h))); t.append(hr);
+  rows.forEach(r => { const tr = el("tr"); r.forEach((v, i) => tr.append(el("td", i ? "num" : "", v))); t.append(tr); });
+  d.append(t); return d;
+}
+
+function render() {
+  if (!DATA) { document.body.textContent = "No data. Run scripts/export.py."; return; }
+  const s = DATA.stats;
+  $("updated").textContent = "Updated " + DATA.updated;
+
+  [["Applications", s.total_applied, plural(s.jobs_seen, "job") + " reviewed"],
+   ["Awaiting reply", s.awaiting_reply, "applied or acknowledged"],
+   ["Response rate", s.response_rate_pct + "%", s.responded + " of " + s.total_applied + " got a real reply"],
+   ["Reached interview", s.interviewed, s.interview_rate_pct + "% of applications"],
+   ["Offers", s.offers, ""]].forEach(([label, value, foot]) => {
+    const t = el("div", "card tile");
+    t.append(el("div", "label", label), el("div", "value", value), el("div", "foot", foot));
+    $("tiles").append(t);
+  });
+
+  const mc = $("monthChart");
+  if (!DATA.months.length) mc.append(el("p", "empty", "No applications yet."));
+  else {
+    const max = Math.max(...DATA.months.map(m => m.count));
+    const cols = el("div", "cols"), labels = el("div", "collabels");
+    DATA.months.forEach(m => {
+      const c = el("div", "col"), bar = el("div", "bar");
+      bar.style.height = (m.count / max * 78) + "%";
+      c.append(el("div", "n", m.count), bar);
+      hover(c, m.label + ": " + plural(m.count, "application"));
+      cols.append(c); labels.append(el("span", "", m.label));
+    });
+    mc.append(cols, labels, dataTable(["Month", "Applications"], DATA.months.map(m => [m.label, m.count])));
+  }
+
+  const sc = $("statusChart");
+  if (!DATA.statuses.length) sc.append(el("p", "empty", "No applications yet."));
+  else {
+    const max = Math.max(...DATA.statuses.map(x => x.count));
+    DATA.statuses.forEach(x => {
+      const row = el("div", "hrow"), track = el("div", "track"), bar = el("div", "bar");
+      bar.style.width = (x.count / max * 82) + "%";
+      track.append(bar, el("span", "n", x.count));
+      row.append(el("div", "name", x.label), track);
+      hover(row, x.label + ": " + plural(x.count, "application") + " (" + Math.round(x.count / s.total_applied * 100) + "%)");
+      sc.append(row);
+    });
+    sc.append(dataTable(["Status", "Applications"], DATA.statuses.map(x => [x.label, x.count])));
+  }
+
+  const ac = $("actions");
+  if (!DATA.actions.length) ac.append(el("p", "empty", "Nothing needs your attention right now."));
+  else {
+    const t = el("table");
+    DATA.actions.forEach(a => {
+      const tr = el("tr"), co = el("td");
+      co.append(link(a.link, a.company));
+      tr.append(el("td", "kind", a.type), el("td", "num", a.when), co, el("td", "", a.role), el("td", "", a.what));
+      t.append(tr);
+    });
+    ac.append(t);
+  }
+
+  DATA.statuses.forEach(x => { const o = el("option", "", x.label); o.value = x.key; $("fStatus").append(o); });
+  [...DATA.months].reverse().forEach(m => { const o = el("option", "", m.label); o.value = m.key; $("fMonth").append(o); });
+  ["q", "fStatus", "fMonth"].forEach(id => $(id).addEventListener("input", renderRows));
+  renderRows();
+}
+
+const DOT = { offer: "good", accepted: "good", rejected: "bad", apply_failed: "bad",
+              assessment: "warn", interview: "active", applied: "active", acknowledged: "active" };
+function renderRows() {
+  const q = $("q").value.trim().toLowerCase(), st = $("fStatus").value, mo = $("fMonth").value;
+  const body = $("rows"); body.textContent = "";
+  const list = DATA.apps.filter(a =>
+    (!st || a.status === st) && (!mo || a.applied.startsWith(mo)) &&
+    (!q || (a.company + " " + a.role + " " + a.location + " " + a.source).toLowerCase().includes(q)));
+  list.forEach(a => {
+    const tr = el("tr"), role = el("td"), stc = el("td"), badge = el("span", "status");
+    role.append(link(a.url, a.role));
+    badge.append(el("span", "dot " + (DOT[a.status] || "")), el("span", "", a.statusLabel));
+    stc.append(badge);
+    tr.append(el("td", "num", a.applied), el("td", "", a.company), role, el("td", "", a.location), stc,
+              el("td", "num", a.updated), el("td", "num", a.score ?? ""), el("td", "", a.source), el("td", "", a.next));
+    body.append(tr);
+  });
+  $("none").hidden = list.length > 0;
+}
+render();
+</script>
+</body>
+</html>
