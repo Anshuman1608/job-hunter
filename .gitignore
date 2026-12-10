@@ -28,3 +28,6 @@ __pycache__/
 # Generated
 *.xlsx
 *.db
+
+# Claude Code local settings
+.claude/settings.local.json

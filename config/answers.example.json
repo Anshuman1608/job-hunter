@@ -1,0 +1,17 @@
+{
+  "_note": "Answer bank for application forms. Copy to answers.json. Claude fills forms only from this file and profile.json. Anything under ask_user must be asked once, then moved into answers with the user's exact reply.",
+  "answers": [
+    { "topic": "notice period", "matches": ["notice period", "how soon can you join", "earliest start date"], "answer": "30 days", "note": "" },
+    { "topic": "current ctc", "matches": ["current ctc", "current salary", "current compensation"], "answer": "", "note": "" }
+  ],
+  "ask_user": [
+    "work authorisation / citizenship",
+    "willingness to relocate",
+    "gender, disability, veteran and other diversity questions"
+  ],
+  "never_answer_without_asking": [
+    "anything about legal status, criminal record, health, or references",
+    "salary figures other than the ones recorded here",
+    "skills or experience not in profile.json"
+  ]
+}

@@ -10,9 +10,9 @@ Everything runs locally and uses only free tools. See [plan.html](plan.html) for
 |---|---|---|
 | 1 | Tracker database, CLI, Excel and HTML export | Done |
 | 2 | Resume profile and job search | Done |
-| 3 | Applying through a controlled browser | Not started |
+| 3 | Applying through a controlled browser | Built, not yet tested on a real application |
 | 4 | Gmail reply sync | Not started |
-| 5 | Skill wiring and extras | Not started |
+| 5 | Skill wiring and extras | Skill written; extras not started |
 
 ## Setup
 
@@ -24,6 +24,10 @@ copy config\preferences.example.json config\preferences.json
 copy config\profile.example.json config\profile.json
 uv run python scripts/tracker.py init
 ```
+
+## Using it
+
+Start Claude Code in this folder, approve the `playwright` server from `.mcp.json` when asked, then type `/job-hunt setup` once and `/job-hunt` for each run. The skill lives in `.claude/skills/job-hunt`.
 
 ## Tracker commands
 

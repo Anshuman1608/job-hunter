@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job Hunter — Implementation Plan</title>
+<title>Job Hunter â€” Implementation Plan</title>
 <style>
   :root {
     --bg: #f7f8fa; --panel: #ffffff; --text: #1c2330; --muted: #5b6676;
@@ -62,7 +62,7 @@
 <div class="wrap">
 
 <header>
-  <h1>Job Hunter — Implementation Plan</h1>
+  <h1>Job Hunter â€” Implementation Plan</h1>
   <p>A Claude Code skill that finds jobs matching your resume, applies to them, tracks every application month by month, and reads Gmail for HR replies. Plan dated 10 December 2026. Nothing in this plan has been built yet.</p>
 </header>
 
@@ -78,9 +78,9 @@
   <h2>1. Summary</h2>
   <p>You type <code>/job-hunt</code> in Claude Code. Claude then works through a fixed routine using local Python scripts and a browser it controls:</p>
   <div class="flow">
-    <span>Check Gmail for replies</span><i>→</i><span>Update tracker</span><i>→</i>
-    <span>Search new jobs</span><i>→</i><span>Score against resume</span><i>→</i>
-    <span>Show shortlist</span><i>→</i><span>Apply to approved jobs</span><i>→</i>
+    <span>Check Gmail for replies</span><i>â†’</i><span>Update tracker</span><i>â†’</i>
+    <span>Search new jobs</span><i>â†’</i><span>Score against resume</span><i>â†’</i>
+    <span>Show shortlist</span><i>â†’</i><span>Apply to approved jobs</span><i>â†’</i>
     <span>Rebuild Excel + dashboard</span>
   </div>
   <table>
@@ -115,7 +115,7 @@
 
 <section id="layout">
   <h2>3. Folder layout</h2>
-<pre>%USERPROFILE%\.claude\skills\job-hunt\
+<pre>D:\Projects\job-hunter\.claude\skills\job-hunt\   (project-level, versioned with the code)
   SKILL.md                  the routine and rules Claude follows
   reference\
     apply-playbook.md       how to handle each ATS / site type
@@ -147,7 +147,7 @@ D:\Projects\job-hunter\
     screenshots\            proof of each submitted application
     logs\                   one log per run
   browser-profile\          dedicated Chrome profile (logins live here)</pre>
-  <p>The skill is installed at user level so <code>/job-hunt</code> works from any folder. All personal data stays under <code>D:\Projects\job-hunter</code>.</p>
+  <p>The skill and the browser server (<code>.mcp.json</code>) are project-level: start Claude Code in <code>D:\Projects\job-hunter</code> to use <code>/job-hunt</code>. All personal data stays in this folder and out of git.</p>
 </section>
 
 <section id="commands">
@@ -208,7 +208,7 @@ D:\Projects\job-hunter\
     <li><b>Normalise</b> to one shape: title, company, location, remote flag, URL, description, posted date, source.</li>
     <li><b>Dedupe</b> by company + normalised title + location, and against everything already in the tracker (applied, skipped, or rejected by you).</li>
     <li><b>Hard filters</b>: blocklist, age of posting (default 21 days), location, obvious seniority mismatch.</li>
-    <li><b>Score</b> 0–100. A cheap keyword pre-score in Python trims the list; Claude then reads the remaining descriptions and scores them properly.</li>
+    <li><b>Score</b> 0â€“100. A cheap keyword pre-score in Python trims the list; Claude then reads the remaining descriptions and scores them properly.</li>
     <li><b>Shortlist</b> shown as a table: score, company, role, location, why it fits, any gaps.</li>
   </ol>
 
@@ -271,8 +271,8 @@ D:\Projects\job-hunter\
 
   <h3>Status lifecycle</h3>
   <div class="flow">
-    <span>shortlisted</span><i>→</i><span>applied</span><i>→</i><span>acknowledged</span><i>→</i>
-    <span>assessment</span><i>→</i><span>interview</span><i>→</i><span>offer</span><i>→</i><span>accepted</span>
+    <span>shortlisted</span><i>â†’</i><span>applied</span><i>â†’</i><span>acknowledged</span><i>â†’</i>
+    <span>assessment</span><i>â†’</i><span>interview</span><i>â†’</i><span>offer</span><i>â†’</i><span>accepted</span>
   </div>
   <p>Side exits at any point: <code>rejected</code>, <code>withdrawn</code>, <code>ghosted</code> (no reply after 30 days), <code>apply_failed</code>, <code>skipped</code>. Every change is written to <code>status_history</code> with the reason and the email that caused it.</p>
 
@@ -282,7 +282,7 @@ D:\Projects\job-hunter\
     <tr><td>Dashboard</td><td>Totals, response rate, interview rate, applications per month chart, status breakdown, top sources.</td></tr>
     <tr><td>Action Needed</td><td>Interviews coming up, assessments with deadlines, follow-ups due, emails awaiting your reply.</td></tr>
     <tr><td>All Applications</td><td>Every application, filterable, colour-coded by status, with clickable job links.</td></tr>
-    <tr><td>One sheet per month (<code>2026-12</code>, <code>2027-01</code>, …)</td><td>Applications made that month, with a small monthly summary on top.</td></tr>
+    <tr><td>One sheet per month (<code>2026-12</code>, <code>2027-01</code>, â€¦)</td><td>Applications made that month, with a small monthly summary on top.</td></tr>
     <tr><td>HR Contacts</td><td>Name, email, phone, company, last contact date, linked applications.</td></tr>
     <tr><td>Email Log</td><td>Date, sender, subject, category, one-line summary, linked application.</td></tr>
     <tr><td>Interviews</td><td>Round, date and time, mode, link, interviewer, outcome.</td></tr>
@@ -310,7 +310,7 @@ D:\Projects\job-hunter\
   <h3>Sync steps</h3>
   <ol>
     <li>Fetch mail received since the last sync (first run: since the earliest tracked application, or 30 days).</li>
-    <li>Pre-filter in Python: sender domain matches a tracked company, or a known ATS sender (Greenhouse, Lever, Workday, Naukri, LinkedIn…), or the subject contains hiring keywords.</li>
+    <li>Pre-filter in Python: sender domain matches a tracked company, or a known ATS sender (Greenhouse, Lever, Workday, Naukri, LinkedInâ€¦), or the subject contains hiring keywords.</li>
     <li>Claude reads each candidate email and classifies it.</li>
     <li>Match it to an application by company, role title and thread; if ambiguous, ask you.</li>
     <li>Update status, save the sender as a contact, save the email under <code>data\emails</code>, and add a one-line summary to the log.</li>
@@ -320,12 +320,12 @@ D:\Projects\job-hunter\
   <h3>Email categories</h3>
   <table>
     <tr><th>Category</th><th>Tracker effect</th></tr>
-    <tr><td>Application received</td><td>Status → acknowledged.</td></tr>
-    <tr><td>Assessment / coding test</td><td>Status → assessment; deadline goes to Action Needed.</td></tr>
-    <tr><td>Interview invitation or scheduling</td><td>Status → interview; row added to Interviews; prep notes offered.</td></tr>
+    <tr><td>Application received</td><td>Status â†’ acknowledged.</td></tr>
+    <tr><td>Assessment / coding test</td><td>Status â†’ assessment; deadline goes to Action Needed.</td></tr>
+    <tr><td>Interview invitation or scheduling</td><td>Status â†’ interview; row added to Interviews; prep notes offered.</td></tr>
     <tr><td>Recruiter question / needs reply</td><td>Flagged in Action Needed; a draft reply is offered.</td></tr>
-    <tr><td>Rejection</td><td>Status → rejected, with the stated reason if any.</td></tr>
-    <tr><td>Offer</td><td>Status → offer; flagged at the top of the report.</td></tr>
+    <tr><td>Rejection</td><td>Status â†’ rejected, with the stated reason if any.</td></tr>
+    <tr><td>Offer</td><td>Status â†’ offer; flagged at the top of the report.</td></tr>
     <tr><td>Unsolicited recruiter outreach</td><td>Contact saved; job added as a lead for you to consider.</td></tr>
     <tr><td>Job alerts, newsletters, spam</td><td>Ignored.</td></tr>
   </table>
@@ -368,7 +368,7 @@ D:\Projects\job-hunter\
   <h2>12. Build phases</h2>
 
   <div class="phase">
-    <h3>Phase 1 — Foundation and tracker</h3>
+    <h3>Phase 1 â€” Foundation and tracker</h3>
     <ul>
       <li>Create the folder structure and <code>pyproject.toml</code> (dependencies: <code>openpyxl</code>, <code>pypdf</code>, <code>requests</code>, <code>keyring</code>).</li>
       <li>Database schema and <code>tracker.py</code> CLI: add, update, list, stats, backup.</li>
@@ -378,7 +378,7 @@ D:\Projects\job-hunter\
   </div>
 
   <div class="phase">
-    <h3>Phase 2 — Profile and job search</h3>
+    <h3>Phase 2 â€” Profile and job search</h3>
     <ul>
       <li>Parse the resume into <code>profile.json</code>; run the preferences Q&amp;A.</li>
       <li>Source modules for the free APIs and ATS boards; seed <code>companies.json</code> with companies hiring for GenAI roles in India and remote.</li>
@@ -388,7 +388,7 @@ D:\Projects\job-hunter\
   </div>
 
   <div class="phase">
-    <h3>Phase 3 — Applying</h3>
+    <h3>Phase 3 â€” Applying</h3>
     <ul>
       <li>Register the Playwright MCP server; create the dedicated browser profile; you log in to the sites you use.</li>
       <li>Write the apply playbook; implement the answer bank and cover-letter step.</li>
@@ -398,7 +398,7 @@ D:\Projects\job-hunter\
   </div>
 
   <div class="phase">
-    <h3>Phase 4 — Gmail</h3>
+    <h3>Phase 4 â€” Gmail</h3>
     <ul>
       <li><code>secrets_setup.py</code> and <code>gmail_sync.py</code> with read-only IMAP.</li>
       <li>Classification reference; matching emails to applications; contacts and saved emails.</li>
@@ -407,7 +407,7 @@ D:\Projects\job-hunter\
   </div>
 
   <div class="phase">
-    <h3>Phase 5 — Skill wiring and extras</h3>
+    <h3>Phase 5 â€” Skill wiring and extras</h3>
     <ul>
       <li>Final <code>SKILL.md</code> with all commands and safety rules.</li>
       <li>Follow-ups, ghosted detection, interview prep, analytics, resume gap report.</li>
@@ -417,7 +417,7 @@ D:\Projects\job-hunter\
   </div>
 
   <div class="phase">
-    <h3>Phase 6 — Optional</h3>
+    <h3>Phase 6 â€” Optional</h3>
     <ul>
       <li>Scheduled morning Gmail check.</li>
       <li>Gmail API transport, sending follow-ups from Gmail with per-email approval.</li>
@@ -469,7 +469,7 @@ D:\Projects\job-hunter\
   </table>
 </section>
 
-<footer>Job Hunter plan · D:\Projects\job-hunter\plan.html</footer>
+<footer>Job Hunter plan Â· D:\Projects\job-hunter\plan.html</footer>
 </div>
 </body>
 </html>
