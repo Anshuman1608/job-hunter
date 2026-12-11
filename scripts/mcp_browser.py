@@ -31,6 +31,10 @@ def profile_dir() -> Path:
     return Path(os.environ.get("JOB_HUNTER_BROWSER_PROFILE") or db.ROOT / "browser-profile")
 
 
+def on_windows() -> bool:
+    return os.name == "nt"
+
+
 def command() -> list[str]:
     npx = shutil.which("npx")
     if not npx:
@@ -41,7 +45,7 @@ def command() -> list[str]:
     profile_dir().mkdir(parents=True, exist_ok=True)
     args = ["-y", f"{PACKAGE}@{VERSION}", "--browser", os.environ.get("JOB_HUNTER_BROWSER") or BROWSER,
             "--user-data-dir", str(profile_dir()), "--output-dir", str(screenshots)]
-    if os.name == "nt":       # npx is a .cmd shim on Windows and has to go through the command interpreter
+    if on_windows():          # npx is a .cmd shim on Windows and has to go through the command interpreter
         return [os.environ.get("COMSPEC") or "cmd", "/c", "npx", *args]
     return [npx, *args]
 

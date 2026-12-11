@@ -291,11 +291,11 @@ def test_one_mcp_file_for_every_operating_system(data_dir, monkeypatch):
 
     browser = importlib.import_module("mcp_browser")
     monkeypatch.setattr(browser.shutil, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(browser.os, "name", "posix")
+    monkeypatch.setattr(browser, "on_windows", lambda: False)
     cmd = browser.command()
     assert cmd[:3] == ["/usr/bin/npx", "-y", f"@playwright/mcp@{browser.VERSION}"] and "latest" not in " ".join(cmd)
     assert cmd[cmd.index("--output-dir") + 1] == str(data_dir / "screenshots") and "--allowed-origins" not in cmd
-    monkeypatch.setattr(browser.os, "name", "nt")
+    monkeypatch.setattr(browser, "on_windows", lambda: True)
     assert browser.command()[1:3] == ["/c", "npx"]
     monkeypatch.setattr(browser.shutil, "which", lambda name: None)
     with pytest.raises(FileNotFoundError, match="Node.js"):
