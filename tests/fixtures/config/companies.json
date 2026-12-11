@@ -1,0 +1,6 @@
+{
+  "_note": "One fake board per ATS kind; the test harness serves the recorded postings through them.",
+  "greenhouse": { "fixture": "Fixture" },
+  "lever": { "fixture": "Fixture" },
+  "ashby": { "fixture": "Fixture" }
+}

@@ -135,5 +135,12 @@ def main():
     print("gmail_sync: all checks passed")
 
 
+def test_gmail_sync(data_dir, monkeypatch):
+    """The same checks under pytest; the fake mailbox and the environment are undone afterwards."""
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", imaplib.IMAP4_SSL)
+    monkeypatch.setattr(sys, "argv", sys.argv)
+    main()
+
+
 if __name__ == "__main__":
     main()

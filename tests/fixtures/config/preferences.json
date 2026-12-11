@@ -1,0 +1,20 @@
+{
+  "_note": "Made-up test persona: an AI engineer in India. Used by the regression tests; not a real person.",
+  "apply_mode": "approve_first",
+  "min_match_score": 70,
+  "max_applications_per_run": 10,
+  "max_posting_age_days": 21,
+  "followup_after_days": 7,
+  "ghosted_after_days": 30,
+  "locations": {
+    "tiers": [
+      { "priority": 1, "label": "Remote", "location_score": 15, "match": ["remote", "work from home", "wfh"] },
+      { "priority": 2, "label": "Bengaluru", "location_score": 12, "match": ["bengaluru", "bangalore"] },
+      { "priority": 3, "label": "Hyderabad / Pune", "location_score": 8, "match": ["hyderabad", "pune"] },
+      { "priority": 4, "label": "Mumbai", "location_score": 5, "match": ["mumbai"] }
+    ]
+  },
+  "company_blocklist": ["Okta"],
+  "sites": { "linkedin": "assisted" },
+  "gmail": { "method": "imap", "address": "me@example.com" }
+}

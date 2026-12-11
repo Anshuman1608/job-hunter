@@ -203,7 +203,7 @@ uv run python scripts/insights.py funnel         # reply and interview rates
 uv run python scripts/insights.py gaps           # skills asked for that the resume lacks
 
 # Tests and demo
-uv run python tests/test_gmail_sync.py           # offline, uses a fake mailbox
+uv run pytest                                    # the whole suite: offline, no real mailbox, real data untouched
 uv run python tests/make_demo.py                 # demo dashboard in data/demo, real data untouched
 ```
 
@@ -235,7 +235,7 @@ Your data stays on your machine and out of git. These are ignored: `data/` (data
 config/                    example configs and the company board list
 scripts/                   search, tracker, Gmail sync, insights, exports
   sources/                 one module per kind of job source
-tests/                     offline Gmail test and the demo builder
+tests/                     the test suite, recorded postings it runs on, and the demo builder
 docs/technical.html        how the current version is built
 plan.html                  the plan for the next version
 ```

@@ -1,0 +1,15 @@
+{
+  "_note": "Made-up test persona. Not a real person.",
+  "name": "Test Persona",
+  "email": "me@example.com",
+  "location": "Bengaluru, India",
+  "headline": "AI engineer",
+  "experience_years": 6,
+  "target_roles": ["Senior AI Engineer"],
+  "keyword_full_marks": 30,
+  "keywords": {
+    "python": 5, "llm": 5, "rag": 5, "agents": 3, "generative ai": 3, "langchain": 3, "fastapi": 3,
+    "react": 3, "postgresql": 3, "aws": 3, "typescript": 1, "docker": 1, "kubernetes": 1,
+    "prompt engineering": 1, "vector database": 1, "ci/cd": 1
+  }
+}
