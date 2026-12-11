@@ -29,7 +29,7 @@ A hook checks every browser action before it runs.
 2. **Find the application form.** Prefer the company's own form over a third-party "easy apply".
 3. **Write the cover letter** only if the form has a place for one. 150-220 words, plain and specific: the role, two or three highlights from the profile that match the description's main requirements, and the notice period if the form does not ask for it elsewhere. Use only facts from `profile.json`. Save it to `data/documents/cover-<job_id>-<company>.txt`.
 4. **Fill the fields** from `profile.json` and `answers.json`. Match questions to the `matches` list by meaning, not exact wording.
-5. **Upload the resume** from `data/documents/`. The browser can only read files inside the project folder.
+5. **Upload the resume** from `data/documents/`. The browser can only read files inside the project folder. Use the user's own resume unless they approved a variant for this job (tailoring.md); then upload that file and pass it to `tracker.py apply --resume`.
 6. **Unknown question:** stop and ask the user. Then add their reply to `answers` in `config/answers.json` with a `topic`, `matches`, the exact answer and the date, so it is never asked again. Optional questions with no recorded answer are left blank, not guessed.
 7. **Review before submit.** Take a snapshot of the completed form and show the user a table of every field and the value entered, plus the cover letter. In `approve_first` mode wait for an explicit yes for this specific application. A yes for one application does not cover the next.
 8. **Submit.** Click the submit button; the gate's prompt appears and the user answers it. Wait for the confirmation page and take a screenshot. Screenshots land in `data/screenshots/`.

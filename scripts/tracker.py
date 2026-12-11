@@ -432,6 +432,23 @@ def cmd_companies(con, a):
         "FROM applications a JOIN jobs j ON j.id = a.job_id GROUP BY lower(j.company) ORDER BY j.company")]
 
 
+def cmd_contacts(con, a):
+    """People already known at a company, from past emails and notes. Nothing is looked up online."""
+    q = f"%{a.company}%"
+    people = [dict(r) for r in con.execute(
+        "SELECT c.id AS contact_id, c.name, c.email, c.phone, c.company, c.role, c.first_seen, c.last_contact, "
+        "c.notes, (SELECT COUNT(*) FROM emails e WHERE e.contact_id = c.id) AS emails FROM contacts c "
+        "WHERE c.company LIKE ? ORDER BY COALESCE(c.last_contact, c.first_seen) DESC", (q,))]
+    keep = ("app_id", "applied_at", "title", "status", "company")
+    apps = [{k: r[k] for k in keep} for r in db.applications(con, "j.company LIKE ?", (q,))]
+    open_jobs = [dict(r) for r in con.execute(
+        "SELECT id AS job_id, title, decision, match_score, url FROM jobs WHERE company LIKE ? "
+        "AND decision IN ('new', 'review', 'shortlisted') AND closed_at IS NULL ORDER BY id DESC LIMIT 10", (q,))]
+    return {"company": a.company, "contacts": people, "applications": apps, "open_jobs": open_jobs,
+            "note": "Contacts come only from the user's own mail and what they told you. To find someone new, "
+                    "the user searches themselves; any message is a draft for them to send, never sent for them."}
+
+
 def cmd_stats(con, a):
     return db.compute_stats(con)
 
@@ -615,6 +632,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--query", required=True)
 
     add("companies", cmd_companies, "companies applied to, with roles")
+
+    s = add("contacts", cmd_contacts, "people already known at a company")
+    s.add_argument("--company", required=True)
     add("stats", cmd_stats, "summary numbers")
 
     s = add("due", cmd_due, "interviews, next actions, follow-ups due, ghost candidates")

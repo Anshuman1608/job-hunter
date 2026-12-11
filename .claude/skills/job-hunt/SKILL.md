@@ -45,12 +45,17 @@ If a script reports v1 config files, tell the user once and offer to run `config
 | `followup` | Work through `tracker.py due` following [reference/followups.md](reference/followups.md). Drafts only. |
 | `prep <company>` | Interview prep note, following [reference/interview-prep.md](reference/interview-prep.md). |
 | `insights` | `scripts/insights.py`: where replies come from, and which skills good-fit jobs ask for that the resume lacks. Explain it in plain words, give sample sizes, and do not draw conclusions from a handful of applications. |
+| `feedback` | `insights.py feedback`: what the user's own choices (applied and shortlisted against skipped) say about the search profile. If it reports not enough data, say that and stop. Otherwise show the few strongest observations with their counts as suggestions; change `config/searches/` only for the ones the user agrees to, then `preview.py --refresh` to show the effect. |
+| `tailor <job id>` | A resume variant for that job, following [reference/tailoring.md](reference/tailoring.md). It reorders and selects what the profile says; it never adds or rewords. |
+| `contacts <company>` | Who the user already knows there and a draft note to them, following [reference/contacts.md](reference/contacts.md). Drafts only. |
+| `calendar` | `scripts/calendar_export.py`: writes a calendar file for each upcoming interview and one for dated next actions into `data/calendar/`. Tell the user where the files are; opening one adds it to their calendar. |
+| `schedule` | The daily unattended check. `scheduled.py commands --time HH:MM` prints the command for this computer; show it and let the user run it in their own terminal. Never create, change or remove a scheduled task yourself. Explain what the check does: mail sync, search, what is due, a notification with counts; it never scores, never applies. |
 | `check` | Reply sync only: run `scripts/mail_sync.py` and follow [reference/email-classification.md](reference/email-classification.md), then `export.py` and report. |
 | anything else | Treat as a plain request about the tracker: "I applied to X yesterday", "mark Y rejected", "what's pending?". |
 
 ## Full run
 
-1. `tracker.py backup`, then `tracker.py run-start --type full`. If it reports interrupted runs, tell the user what the last one had finished.
+1. `tracker.py backup`, then `tracker.py run-start --type full`. If it reports interrupted runs, tell the user what the last one had finished. If the user has the daily check set up, `scheduled.py last` shows what it found since the last session (new jobs waiting to be scored, mail waiting in `data/emails/pending.json`, steps that failed).
 2. Reply sync, as for `check`. If no mailbox password is stored yet, say so once and carry on with the rest.
 3. `tracker.py due --mark-ghosted`. Report upcoming interviews, overdue actions and follow-ups first, since those matter more than new applications. Offer prep notes for any interview without one.
 4. `search.py`. Report how many new jobs were stored and any source errors; a failed source is not a reason to stop. Also report, briefly, anything in `closed` that was shortlisted, `reposted` roles (say so if the user applied to the earlier posting), `changed_since_scored` (read and score those again in the next step), and `sources_suspect`.
@@ -75,7 +80,7 @@ If a script reports v1 config files, tell the user once and offer to run `config
 - Applied somewhere themselves: `add-job` (with `--source manual`), then `apply --job-id N --method manual --applied-at <date>`.
 - A reply or status change: `find --query <company>` to get the application id, then `set-status` with a `--reason`.
 - A recruiter's details: `add-contact`.
-- An interview: `add-interview` (this also moves the status to interview).
+- An interview: `add-interview` (this also moves the status to interview). Then run `calendar_export.py` and say where the calendar file is.
 - Something to do later: `set-next --action "..." --due <date>`.
 
 Run `export.py` after any change so the workbook and dashboard match.

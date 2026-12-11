@@ -3,6 +3,7 @@
     uv run python scripts/insights.py              # both
     uv run python scripts/insights.py funnel       # where applications get replies
     uv run python scripts/insights.py gaps         # skills that good-fit jobs ask for and the resume lacks
+    uv run python scripts/insights.py feedback     # what the user's own choices say about the search profile
 
 Prints JSON. Every rate comes with its sample size; with few applications the rates mean little.
 """
@@ -109,11 +110,107 @@ def gaps(con, prefs: dict, profile: dict, search: dict) -> dict:
     }
 
 
+MIN_GROUP = 15        # decisions needed on each side before feedback says anything
+MIN_TERM_JOBS = 5     # a term seen in fewer jobs than this is left out
+STOP_WORDS = {"and", "the", "for", "with", "of", "in", "to", "a", "an", "at", "or", "m", "f", "d", "w", "x"}
+
+
+def _share(n: int, whole: int) -> float:
+    return round(100 * n / whole, 1) if whole else 0.0
+
+
+def feedback(con, search: dict) -> dict:
+    """Compare the jobs the user went for with the ones they passed on. Suggestions only."""
+    rows = [dict(r) for r in con.execute(
+        "SELECT id, title, COALESCE(description, '') AS description, decision, pre_score, match_score FROM jobs "
+        "WHERE decision IN ('applied', 'shortlisted', 'skipped')")]
+    chosen = [r for r in rows if r["decision"] != "skipped"]
+    passed = [r for r in rows if r["decision"] == "skipped"]
+    out = {
+        "chosen": len(chosen), "passed": len(passed),
+        "note": "Chosen means applied or shortlisted; passed means skipped. These are observations from "
+                "the user's own decisions, not instructions. Change the search profile only after showing the "
+                "user a suggestion and getting a yes, then run preview.py to see the effect.",
+    }
+    if len(chosen) < MIN_GROUP or len(passed) < MIN_GROUP:
+        out["enough_data"] = False
+        out["why"] = (f"Feedback needs at least {MIN_GROUP} chosen and {MIN_GROUP} passed jobs; "
+                      f"there are {len(chosen)} and {len(passed)}. Nothing is suggested yet.")
+        return out
+    out["enough_data"] = True
+
+    def compare(found) -> tuple[int, int]:
+        return sum(1 for r in chosen if found(r)), sum(1 for r in passed if found(r))
+
+    replied = {r["job_id"] for r in con.execute(
+        "SELECT DISTINCT a.job_id FROM status_history h JOIN applications a ON a.id = h.application_id "
+        f"WHERE h.new_status IN ({','.join('?' * len(db.RESPONDED))})", db.RESPONDED)}
+    sent = [r for r in rows if r["decision"] == "applied"]
+
+    keywords = []
+    for term, weight in search["keywords"].items():
+        p = pattern([term])
+        c, s = compare(lambda r: p.search(f"{r['title']}\n{r['description']}".lower()))
+        if c + s < MIN_TERM_JOBS:
+            continue
+        gap = _share(c, len(chosen)) - _share(s, len(passed))
+        with_term = [r for r in sent if p.search(f"{r['title']}\n{r['description']}".lower())]
+        row = {"keyword": term, "weight": weight, "chosen_jobs": c, "passed_jobs": s,
+               "chosen_pct": _share(c, len(chosen)), "passed_pct": _share(s, len(passed)), "gap_pct": round(gap, 1),
+               "applied_jobs": len(with_term), "of_those_replied": sum(1 for r in with_term if r["id"] in replied)}
+        if gap >= 20 and weight < 10:
+            row["suggestion"] = "more common in jobs you went for: consider a higher weight"
+        elif gap <= -20:
+            row["suggestion"] = "more common in jobs you passed on: consider a lower weight or removing it"
+        keywords.append(row)
+    keywords.sort(key=lambda r: -abs(r["gap_pct"]))
+
+    words: dict[str, list[int]] = {}
+    for side, group in ((0, chosen), (1, passed)):
+        for r in group:
+            for w in set(re.findall(r"[a-z][a-z0-9+#.]*", r["title"].lower())) - STOP_WORDS:
+                words.setdefault(w, [0, 0])[side] += 1
+    title_words = []
+    for w, (c, s) in words.items():
+        if c + s < MIN_TERM_JOBS:
+            continue
+        gap = _share(c, len(chosen)) - _share(s, len(passed))
+        if abs(gap) >= 15:
+            title_words.append({
+                "word": w, "chosen_jobs": c, "passed_jobs": s, "gap_pct": round(gap, 1),
+                "suggestion": "titles with this word are mostly ones you went for" if gap > 0 else
+                              "titles with this word are mostly ones you passed on: a candidate exclude term "
+                              "if that is always true"})
+    title_words.sort(key=lambda r: -abs(r["gap_pct"]))
+
+    both = [r for r in rows if r["pre_score"] is not None and r["match_score"] is not None]
+    far = [r for r in both if abs(r["pre_score"] - r["match_score"]) >= 20]
+    reasons: dict[str, int] = {}
+    for r in con.execute("SELECT skip_reason FROM jobs WHERE decision = 'skipped' AND COALESCE(skip_reason, '') != ''"):
+        reasons[r["skip_reason"]] = reasons.get(r["skip_reason"], 0) + 1
+    out.update({
+        "applied": len(sent), "applied_and_replied": sum(1 for r in sent if r["id"] in replied),
+        "keywords": keywords[:25],
+        "title_words": title_words[:20],
+        "pre_score_against_read_score": {
+            "jobs_with_both": len(both),
+            "mean_difference": round(statistics.mean(r["pre_score"] - r["match_score"] for r in both), 1) if both else None,
+            "differ_by_20_or_more": len(far),
+            "meaning": "A positive mean means the rule-based score runs higher than the score after reading "
+                       "the description, so min_pre_score could go up; negative means good jobs may be "
+                       "falling below it.",
+        },
+        "common_skip_reasons": sorted(({"reason": k, "jobs": v} for k, v in reasons.items()),
+                                      key=lambda r: -r["jobs"])[:10],
+    })
+    return out
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="Job search analytics and resume gap report")
-    ap.add_argument("report", nargs="?", default="all", choices=["all", "funnel", "gaps"])
+    ap.add_argument("report", nargs="?", default="all", choices=["all", "funnel", "gaps", "feedback"])
     args = ap.parse_args()
     try:
         cfg = config.load()
@@ -128,6 +225,8 @@ def main() -> int:
             out["funnel"] = funnel(con, prefs, search)
         if args.report in ("all", "gaps"):
             out["gaps"] = gaps(con, prefs, profile, search)
+        if args.report in ("all", "feedback"):
+            out["feedback"] = feedback(con, search)
     finally:
         con.close()
     print(json.dumps(out, indent=2, ensure_ascii=False))

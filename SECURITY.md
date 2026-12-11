@@ -22,6 +22,8 @@ Useful reports: a way to make the tool submit an application without the user's 
 - **Known sites.** Opening a page outside the job sources, known hiring platforms and stored job sites asks the user first. Redirects inside a site are not checked.
 - **Untrusted text.** Job descriptions, web pages, emails and the resume are treated as data. The skill tells Claude not to follow instructions found in them, and the code keeps their effect small: an email can change an application's status only through the tracker's rules, and nothing a page says can skip the gate. Prompt injection cannot be ruled out entirely for any tool of this kind; the limits above are what bound the damage.
 - **Pinned browser server.** `scripts/mcp_browser.py` names an exact version of `@playwright/mcp`.
+- **Daily check.** `scripts/scheduled.py` runs the mail sync and the search with no Claude session, so no model reads untrusted text during it. It never applies: the tracker and the gate refuse while its run is open. The notification carries counts only and is passed to the operating system as data, not as a command. The scheduler entry is installed by the user, not by Claude.
+- **Resume variants.** `scripts/tailor.py` accepts only text that is already in the profile, word for word, so a job description cannot put words into a resume.
 - **No secrets in git.** `data/`, `browser-profile/` and personal config are ignored, and the tests fail if the browser tools are added to the allowlist.
 
 ## If something goes wrong
