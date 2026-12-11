@@ -209,11 +209,34 @@ def test_migration_does_not_change_search_results(folder, config):
 
 
 def test_doctor_reports_each_check(folder, config, monkeypatch):
+    import keyring
     import secrets_setup
     monkeypatch.setattr(secrets_setup, "get_password", lambda address: None)
+    monkeypatch.setattr(keyring, "get_keyring", lambda: object())          # some credential store exists
+    monkeypatch.setattr(config, "claude_code_check", lambda: ("ok", "version 9.9.9"))
     code, out = run_cli("config", "doctor")
     checks = {c["check"]: c for c in out["checks"]}
-    assert set(checks) == {"python", "uv", "npx", "config", "database", "mail"}
+    assert set(checks) == {"python", "uv", "npx", "config", "database", "browser server", "submission gate",
+                           "claude code", "mail"}
     assert checks["python"]["status"] == "ok" and checks["database"]["status"] == "ok"
     assert checks["config"]["status"] == "warn" and "v1 files" in checks["config"]["detail"]
     assert checks["mail"]["status"] == "warn" and "no password stored" in checks["mail"]["detail"]
+    assert checks["browser server"]["status"] == "ok" and "pinned to" in checks["browser server"]["detail"]
+    assert checks["submission gate"]["status"] == "ok"
+
+    from keyring.backends import fail
+    monkeypatch.setattr(keyring, "get_keyring", lambda: fail.Keyring())    # a headless Linux machine
+    mail = {c["check"]: c for c in run_cli("config", "doctor")[1]["checks"]}["mail"]
+    assert mail["status"] == "warn" and "credential store" in mail["detail"]
+
+
+def test_claude_code_version_check(config, monkeypatch):
+    import subprocess
+    import types
+    monkeypatch.setattr(config.shutil, "which", lambda name: None)
+    assert config.claude_code_check()[0] == "warn"
+    monkeypatch.setattr(config.shutil, "which", lambda name: "claude")
+    for text, status in (("2.1.345 (Claude Code)", "ok"), ("3.0.0 (Claude Code)", "ok"),
+                         ("2.0.14 (Claude Code)", "warn"), ("garbage", "warn")):
+        monkeypatch.setattr(subprocess, "run", lambda *a, **k: types.SimpleNamespace(stdout=text))
+        assert config.claude_code_check()[0] == status, text

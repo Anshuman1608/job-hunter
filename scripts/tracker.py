@@ -14,6 +14,8 @@ from pathlib import Path
 
 import config
 import db
+import gate
+from matching import Blocklist
 
 
 class TrackerError(Exception):
@@ -145,29 +147,109 @@ def running_run(con):
     return con.execute("SELECT id, type, started_at FROM runs WHERE status = 'running' ORDER BY id DESC LIMIT 1").fetchone()
 
 
-def check_run_cap(con, a, when: str) -> None:
-    """Refuse an application beyond max_applications_per_run.
+def cap_problem(con) -> str | None:
+    """Why another application would go past max_applications_per_run, or None.
 
     Counted since the start of the run in progress, or over the last six hours when no run
-    was started. Applications the user made themselves (--method manual, or dated another
-    day) are records of the past and are not limited.
+    was started.
     """
-    if a.status != "applied" or a.override_cap or (a.method or "").lower() == "manual" or when[:10] != db.now()[:10]:
-        return
     cap = config.load_optional().prefs.get("max_applications_per_run")
     if not cap:
-        return
+        return None
     run = running_run(con)
     since = run["started_at"] if run else (dt.datetime.now() - dt.timedelta(hours=6)).strftime("%Y-%m-%d %H:%M:%S")
     done = con.execute("SELECT COUNT(*) FROM applications WHERE status != 'apply_failed' AND applied_at >= ? "
                        "AND lower(COALESCE(method, '')) != 'manual'", (since,)).fetchone()[0]
     if done >= cap:
         scope = f"run {run['id']}" if run else "the last six hours"
-        raise TrackerError(f"Not recorded: {done} applications already made in {scope}, and "
-                           f"max_applications_per_run is {cap}. Use --override-cap only if the user asked for more.")
+        return (f"{done} applications already made in {scope}, and max_applications_per_run is {cap}. "
+                "Use --override-cap only if the user asked for more.")
+    return None
+
+
+def check_run_cap(con, a, when: str) -> None:
+    """Refuse an application beyond max_applications_per_run.
+
+    Applications the user made themselves (--method manual, or dated another day) are records
+    of the past and are not limited.
+    """
+    if a.status != "applied" or a.override_cap or (a.method or "").lower() == "manual" or when[:10] != db.now()[:10]:
+        return
+    problem = cap_problem(con)
+    if problem:
+        raise TrackerError(f"Not recorded: {problem}")
+
+
+def cmd_prepare_apply(con, a):
+    """Check that a job may be applied to, and open a submission attempt for the browser gate."""
+    job = con.execute("SELECT * FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
+    if not job:
+        raise TrackerError(f"No job with id {a.job_id}.")
+    prefs = config.load_optional().prefs
+    run = running_run(con)
+    existing = con.execute("SELECT id, status FROM applications WHERE job_id = ?", (a.job_id,)).fetchone()
+    problems = []
+    if existing and existing["status"] != "apply_failed":
+        problems.append(f"already applied (application {existing['id']}, status {existing['status']})")
+    if Blocklist(prefs.get("company_blocklist") or []).blocks(job["company"]):
+        problems.append(f"{job['company']} is on the company blocklist")
+    if job["decision"] == "skipped":
+        problems.append(f"the job was skipped ({job['skip_reason'] or 'no reason recorded'}); "
+                        "shortlist it again first if the user wants it")
+    if job["eligibility"] == "ineligible":
+        problems.append(f"the job is marked ineligible ({job['eligibility_reason'] or 'no reason recorded'})")
+    if run and run["type"] == "scheduled":
+        problems.append("a scheduled run never applies; applications need the user present")
+    if not job["url"]:
+        problems.append("the job has no URL")
+    if not a.override_cap:
+        cap = cap_problem(con)
+        if cap:
+            problems.append(cap)
+    if problems:
+        raise TrackerError("Not prepared: " + "; ".join(problems) + ".")
+
+    host = gate.host_of(job["url"])
+    assisted = gate.assisted_site(prefs, host)
+    stamp = db.now()
+    expires = (dt.datetime.now() + dt.timedelta(minutes=db.ATTEMPT_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
+    # one application at a time: an older open attempt is replaced
+    con.execute("UPDATE submission_attempts SET status = 'cancelled', closed_at = ?, note = 'replaced' "
+                "WHERE status = 'prepared'", (stamp,))
+    attempt_id = con.execute(
+        "INSERT INTO submission_attempts (job_id, run_id, domain, created_at, expires_at) VALUES (?,?,?,?,?)",
+        (a.job_id, run["id"] if run else None, host, stamp, expires)).lastrowid
+    return {"attempt_id": attempt_id, "job_id": a.job_id, "company": job["company"], "title": job["title"],
+            "url": job["url"], "expires_at": expires,
+            "submit": "the user clicks the final submit button themselves (assisted site)" if assisted else
+                      "the submit click raises an approval prompt naming this company and role",
+            "then": f"tracker.py apply --attempt-id {attempt_id} --method <site> ... once it is submitted, or "
+                    f"tracker.py cancel-attempt --attempt-id {attempt_id} if it is not going ahead"}
+
+
+def cmd_cancel_attempt(con, a):
+    row = con.execute("SELECT id, status FROM submission_attempts WHERE id = ?", (a.attempt_id,)).fetchone()
+    if not row:
+        raise TrackerError(f"No submission attempt with id {a.attempt_id}.")
+    if row["status"] == "prepared":
+        con.execute("UPDATE submission_attempts SET status = 'cancelled', closed_at = ?, note = ? WHERE id = ?",
+                    (db.now(), a.reason, a.attempt_id))
+    return {"attempt_id": a.attempt_id, "status": "cancelled" if row["status"] == "prepared" else row["status"]}
 
 
 def cmd_apply(con, a):
+    attempt = None
+    if a.attempt_id is not None:
+        attempt = con.execute("SELECT * FROM submission_attempts WHERE id = ?", (a.attempt_id,)).fetchone()
+        if not attempt:
+            raise TrackerError(f"No submission attempt with id {a.attempt_id}.")
+        if a.job_id is not None and a.job_id != attempt["job_id"]:
+            raise TrackerError(f"Attempt {a.attempt_id} is for job {attempt['job_id']}, not job {a.job_id}.")
+        if attempt["status"] == "used":
+            raise TrackerError(f"Attempt {a.attempt_id} was already recorded.")
+        a.job_id = attempt["job_id"]
+    if a.job_id is None:
+        raise TrackerError("Give --attempt-id (from prepare-apply) or --job-id.")
     job = con.execute("SELECT * FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
     if not job:
         raise TrackerError(f"No job with id {a.job_id}.")
@@ -193,8 +275,23 @@ def cmd_apply(con, a):
                     "VALUES (?, NULL, ?, ?, ?)", (app_id, a.status, when, a.reason))
     if a.status != "apply_failed":
         con.execute("UPDATE jobs SET decision = 'applied', skip_reason = NULL WHERE id = ?", (a.job_id,))
-    return {"app_id": app_id, "job_id": a.job_id, "company": job["company"], "title": job["title"],
-            "status": a.status, "applied_at": when}
+    result = {"app_id": app_id, "job_id": a.job_id, "company": job["company"], "title": job["title"],
+              "status": a.status, "applied_at": when}
+    # close the attempt this application came from; the record itself is never refused for lack
+    # of one, because the tracker has to hold what really happened
+    closed = con.execute(
+        "UPDATE submission_attempts SET status = ?, closed_at = ?, note = COALESCE(?, note) "
+        "WHERE job_id = ? AND status = 'prepared'",
+        ("used" if a.status == "applied" else "cancelled", db.now(), a.reason, a.job_id)).rowcount
+    if attempt is not None and attempt["status"] == "cancelled" and a.status == "applied":
+        con.execute("UPDATE submission_attempts SET status = 'used', closed_at = ? WHERE id = ?",
+                    (db.now(), attempt["id"]))
+        closed = 1
+    by_browser = a.status == "applied" and (a.method or "").lower() != "manual" and when[:10] == db.now()[:10]
+    if by_browser and not closed:
+        result["warning"] = ("Recorded, but no prepared submission attempt covered it. Run prepare-apply "
+                             "before opening an application form, so the checks and the approval prompt apply.")
+    return result
 
 
 def cmd_set_status(con, a):
@@ -434,8 +531,19 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("job", cmd_job, "full detail of one job posting, including its description")
     s.add_argument("--job-id", type=int, required=True)
 
-    s = add("apply", cmd_apply, "record an application for a job")
+    s = add("prepare-apply", cmd_prepare_apply,
+            "check a job may be applied to and open a submission attempt; run before opening the form")
     s.add_argument("--job-id", type=int, required=True)
+    s.add_argument("--override-cap", action="store_true",
+                   help="go past max_applications_per_run; only when the user asked for more")
+
+    s = add("cancel-attempt", cmd_cancel_attempt, "close a submission attempt that is not going ahead")
+    s.add_argument("--attempt-id", type=int, required=True)
+    s.add_argument("--reason")
+
+    s = add("apply", cmd_apply, "record an application for a job")
+    s.add_argument("--attempt-id", type=int, help="the attempt from prepare-apply")
+    s.add_argument("--job-id", type=int, help="the job, when recording without an attempt (a manual application)")
     s.add_argument("--applied-at", help="YYYY-MM-DD [HH:MM]; default now")
     s.add_argument("--method", help="e.g. greenhouse, lever, workday, linkedin, naukri, email, manual")
     s.add_argument("--status", default="applied", choices=["applied", "apply_failed"])

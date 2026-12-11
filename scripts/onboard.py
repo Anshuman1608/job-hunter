@@ -27,7 +27,6 @@ from matching import TitleFilter, _any
 SENIORITY_FILE = Path(__file__).with_name("seniority.json")
 REMOTE_MATCH = ["remote", "work from home", "wfh"]
 TIER_SCORES = [15, 12, 10, 8, 6, 5]
-MAIL_HOSTS = {"gmail.com": ("gmail", "imap.gmail.com"), "googlemail.com": ("gmail", "imap.gmail.com")}
 PROFILE_SKILL_WEIGHT = 3
 
 
@@ -100,8 +99,7 @@ def build_preferences(a) -> dict:
     }
     if a.mail:
         domain = a.mail.rsplit("@", 1)[-1].lower()
-        provider, host = MAIL_HOSTS.get(domain, ("imap", None))
-        host = a.mail_host or host
+        provider, host = config.mail_provider(a.mail, a.mail_host)
         if not host:
             raise SetupError(f"Which IMAP server does {domain} use? Repeat with --mail-host <server>, "
                              "or leave --mail out to set up reply sync later.")
@@ -364,7 +362,7 @@ def main() -> int:
     p.add_argument("--expected-salary", type=float)
     p.add_argument("--notice-days", type=int)
     p.add_argument("--mail", metavar="ADDRESS", help="mailbox to read replies from (optional)")
-    p.add_argument("--mail-host", help="IMAP server, needed when the address is not Gmail")
+    p.add_argument("--mail-host", help="IMAP server, needed when the provider is not a well-known one")
     p.add_argument("--block", action="append", metavar="COMPANY", help="never apply here; repeatable")
     p.add_argument("--wish", action="append", metavar="COMPANY", help="a company the user would love; repeatable")
     p.add_argument("--discreet", action=argparse.BooleanOptionalAction, default=True,

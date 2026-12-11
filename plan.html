@@ -65,7 +65,7 @@
 <header>
   <h1>Job Hunter v2 - Implementation Plan</h1>
   <p>Making the skill work for anyone who hands it a resume, and adding the features v1 left out. Plan dated 11 December 2026. What existed before this plan is described in the <a href="docs/technical.html">v1 technical documentation</a>.</p>
-  <p style="margin-top:10px"><span class="tag ok">Phase 0 done</span> <span class="tag ok">Phase 1 done</span> <span class="tag ok">Phase 2 done</span> <span class="tag warn">Phase 3 next</span></p>
+  <p style="margin-top:10px"><span class="tag ok">Phase 0 done</span> <span class="tag ok">Phase 1 done</span> <span class="tag ok">Phase 2 done</span> <span class="tag ok">Phase 3 done, except a run by a second person</span> <span class="tag warn">Phase 4 next</span></p>
 </header>
 
 <nav>
@@ -320,9 +320,10 @@ LICENSE  CONTRIBUTING.md  SECURITY.md</pre>
   </ol>
   <div class="note warn">
     <b>What this does and does not guarantee.</b> Python cannot physically stop a browser click; the hook is the enforcement point. It recognises submit controls by their label (submit, apply, send application and a configurable list for other languages), so a form with an unusual button could pass without the prompt. The approval step in the skill remains for that case. Hook behaviour and the browser tool names are to be verified against current Claude Code and Playwright MCP documentation when this is built. Browser click tools are never added to the permission allowlist.
+    <br><b>As built (phase 3).</b> Verified against the Claude Code hooks documentation and version 2.1.345: a PreToolUse hook can answer <code>deny</code> or <code>ask</code>, and <code>ask</code> sends the call to the user's permission prompt. Three things differ from the list above. (1) <code>tracker.py apply</code> still records an application that had no attempt, with a warning, because the tracker must hold what really happened; the gate is on the click, not on the record. (2) "Apply" buttons usually open a form and sometimes end it, so the first "Apply" click of an attempt passes and later ones raise the prompt. (3) The check that a posting has not changed since it was scored waits for phase 4, which adds the posting hash it needs. Whether <code>ask</code> still prompts when Claude Code runs with permissions bypassed is not stated in the documentation and was not tested.
   </div>
   <ul>
-    <li><b>Approved domains.</b> <code>mcp_browser.py</code> starts the browser server restricted to the job sources, known ATS domains and the domains of stored job URLs, if the server supports an origin allowlist (to be verified). A page that tries to send the browser elsewhere is blocked.</li>
+    <li><b>Approved domains.</b> Checked in the hook, not in the browser server. Verified at build time: <code>@playwright/mcp</code> has an <code>--allowed-origins</code> option, but its own help says it "does not serve as a security boundary and does not affect redirects", and an allowlist breaks forms that load scripts from other hosts. So <code>gate.py</code> checks each navigation instead: the job sources, known hiring platforms, sites named in preferences and the sites of stored jobs open freely; anything else raises a prompt. Redirects inside a site are not checked.</li>
     <li><b>Pinned browser server.</b> <code>mcp_browser.py</code> names an exact, tested version of <code>@playwright/mcp</code> instead of <code>@latest</code>, updated deliberately.</li>
   </ul>
 
@@ -491,7 +492,7 @@ LICENSE  CONTRIBUTING.md  SECURITY.md</pre>
       <li>Licence, contributing and security files; README rewrite; test and demo data cleaned; author-specific rules moved to settings.</li>
       <li>The submission gate: <code>prepare-apply</code>, the hook, approved domains, the pinned browser server.</li>
       <li>The privacy statement and <code>/job-hunt reset</code>.</li>
-      <li>A full run on macOS or Linux by someone other than the author.</li>
+      <li>A full run on macOS or Linux by someone other than the author. <b>Still open:</b> the test suite passes on all three systems in CI, but nobody other than the author has run setup from the README yet.</li>
     </ul>
     <p class="done"><b>Done when:</b> a fresh clone on a second operating system completes setup and a search-only run following the README alone, and on a local test form a submit click with no prepared attempt is blocked and one with an attempt raises the approval prompt. The repository can be made public at this point.</p>
   </div>

@@ -27,12 +27,11 @@ random.seed(7)
 COMPANIES = ["Northwind AI", "Halcyon Labs", "Bluepeak", "Kestrel Systems", "Marigold Pay", "Quanta Works",
              "Lumen Stack", "Orchard Data", "Tessellate", "Fernhill", "Solstice Cloud", "Brightwater",
              "Cobalt Forge", "Meridian Apps", "Juniper Logic", "Sable Robotics", "Harbor AI", "Pinecrest"]
-TITLES = ["Senior AI Engineer", "GenAI Platform Engineer", "LLM Engineer", "Agentic Systems Engineer",
-          "AI Solutions Architect", "Senior Software Engineer, AI", "Forward Deployed Engineer",
-          "Applied AI Engineer", "Staff Engineer, AI Platform", "Full Stack Engineer, AI Tools"]
-PLACES = [("Remote - India", 1), ("Gurugram", 1), ("Noida", 1), ("Bengaluru", 2), ("Bengaluru", 2),
-          ("Hyderabad", 3), ("Chennai", 4)]
-SOURCES = ["greenhouse", "ashby", "lever", "linkedin", "naukri", "himalayas"]
+TITLES = ["Senior Software Engineer", "Backend Engineer", "Platform Engineer", "Full Stack Engineer",
+          "Data Engineer", "Site Reliability Engineer", "Senior Product Engineer", "Software Engineer II",
+          "Staff Engineer, Platform", "Engineer, Developer Tools"]
+PLACES = [("Remote", 1), ("Remote", 1), ("Lisbon", 2), ("Lisbon", 2), ("Dublin", 3), ("Toronto", 4)]
+SOURCES = ["greenhouse", "ashby", "lever", "linkedin", "remotive", "himalayas"]
 
 
 def main() -> None:
@@ -77,7 +76,7 @@ def main() -> None:
                 email = f"recruiter{app}@{company.lower().replace(' ', '')}.example"
                 contact = con.execute(
                     "INSERT INTO contacts (name, email, company, role, first_seen, last_contact) VALUES (?,?,?,?,?,?)",
-                    (random.choice(["Priya Nair", "Rahul Mehta", "Sara Thomas", "Arjun Rao", "Neha Kapoor"]), email,
+                    (random.choice(["Priya Nair", "Daniel Weber", "Sara Thomas", "Kenji Mori", "Ana Lopes"]), email,
                      company, "recruiter", stamp(changed), stamp(changed))).lastrowid
                 con.execute(
                     "INSERT INTO emails (gmail_message_id, application_id, contact_id, sender, subject, received_at, "
@@ -96,7 +95,7 @@ def main() -> None:
                             "next_action_due = ? WHERE id = ?", (stamp(today + dt.timedelta(days=3)), app))
     d = export.gather(con)
     # The demo never shows the real profile.
-    d["app"]["meta"]["user"] = {"name": "Riya Sharma", "first": "Riya", "initials": "RS", "headline": "Senior AI Engineer"}
+    d["app"]["meta"]["user"] = {"name": "Alex Morgan", "first": "Alex", "initials": "AM", "headline": "Senior Software Engineer"}
     con.close()
     print("workbook:", export.build_xlsx(d))
     print("dashboard:", export.build_html(d))

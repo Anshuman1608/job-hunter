@@ -63,6 +63,35 @@ SEARCH_DEFAULTS = {
     "min_pre_score": 45,
     "max_experience_gap_years": 3,
 }
+# Mail providers: IMAP server, and where the user creates a password for an app to read mail.
+MAIL_PROVIDERS = {
+    "gmail": {"host": "imap.gmail.com", "domains": ["gmail.com", "googlemail.com"],
+              "password": "an app password from https://myaccount.google.com/apppasswords (2-step verification on)"},
+    "outlook": {"host": "outlook.office365.com", "domains": ["outlook.com", "hotmail.com", "live.com", "msn.com"],
+                "password": "an app password from account.microsoft.com > Security; Microsoft may refuse "
+                            "password logins for IMAP on some accounts"},
+    "yahoo": {"host": "imap.mail.yahoo.com", "domains": ["yahoo.com", "ymail.com", "yahoo.co.uk", "yahoo.co.in"],
+              "password": "an app password from Yahoo Account Security"},
+    "icloud": {"host": "imap.mail.me.com", "domains": ["icloud.com", "me.com", "mac.com"],
+               "password": "an app-specific password from appleid.apple.com"},
+    "fastmail": {"host": "imap.fastmail.com", "domains": ["fastmail.com", "fastmail.fm"],
+                 "password": "an app password from Fastmail Settings > Privacy & Security"},
+    "zoho": {"host": "imap.zoho.com", "domains": ["zoho.com", "zohomail.com"],
+             "password": "an app-specific password from Zoho Accounts > Security (IMAP must be enabled)"},
+    "gmx": {"host": "imap.gmx.net", "domains": ["gmx.net", "gmx.de", "gmx.com"],
+            "password": "your mailbox password, after enabling IMAP in GMX settings"},
+}
+
+
+def mail_provider(address: str, host: str | None = None) -> tuple[str, str | None]:
+    """(provider name, IMAP host) for an address; ("imap", host) when the provider is not listed."""
+    domain = address.rsplit("@", 1)[-1].lower()
+    for name, p in MAIL_PROVIDERS.items():
+        if domain in p["domains"] or (host and host.lower() == p["host"]):
+            return name, host or p["host"]
+    return "imap", host
+
+
 TITLE_LABELS = {"strong": "Target title", "related": "Adjacent title", "base": "General title"}
 
 
@@ -413,7 +442,7 @@ class _Checker:
 PREF_KEYS = {"config_version", "resume_path", "apply_mode", "min_match_score", "max_applications_per_run",
              "max_posting_age_days", "followup_after_days", "ghosted_after_days", "locations", "home", "salary",
              "notice_period_days", "company_blocklist", "company_wishlist", "sites", "followup_emails", "mail",
-             "discreet"}
+             "discreet", "approved_domains", "submit_words"}
 PROFILE_KEYS = {"config_version", "name", "email", "phone", "location", "links", "headline", "experience_years",
                 "current_company", "current_title", "summary", "highlights", "skills", "experience", "education",
                 "certifications", "languages", "target_roles", "confirmed_by_user"}
@@ -436,6 +465,9 @@ def check_prefs(p: dict, c: _Checker, file="preferences.json") -> None:
     c.strings(p.get("company_wishlist"), file, "company_wishlist")
     c.expect(isinstance(p.get("sites"), dict), file, "sites", "must be an object of site name to mode")
     c.expect(isinstance(p.get("discreet"), bool), file, "discreet", "must be true or false")
+    for key in ("approved_domains", "submit_words"):
+        if key in p:
+            c.strings(p[key], file, key)
 
     tiers = (p.get("locations") or {}).get("tiers") if isinstance(p.get("locations"), dict) else None
     priorities: list = []
@@ -613,6 +645,29 @@ def migrate() -> dict:
 
 # ---------------------------------------------------------------- doctor
 
+TESTED_CLAUDE_CODE = (2, 1, 345)      # the submission gate was checked against this version
+
+
+def claude_code_check() -> tuple[str, str]:
+    """(status, detail): whether Claude Code is at least the version the gate was tested with."""
+    import subprocess
+    tested = ".".join(map(str, TESTED_CLAUDE_CODE))
+    exe = shutil.which("claude")
+    if not exe:
+        return "warn", f"the claude command was not found on PATH, so its version was not checked (tested with {tested})"
+    try:
+        text = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=30).stdout
+        found = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+        version = tuple(int(x) for x in found.groups())
+    except Exception as e:
+        return "warn", f"could not read the Claude Code version ({type(e).__name__}); tested with {tested}"
+    shown = ".".join(map(str, version))
+    if version < TESTED_CLAUDE_CODE:
+        return "warn", (f"version {shown} is older than {tested}, the version the submission gate was tested with. "
+                        "Update Claude Code before applying to jobs.")
+    return "ok", f"version {shown}"
+
+
 def doctor() -> dict:
     checks = []
 
@@ -643,9 +698,37 @@ def doctor() -> dict:
     except Exception as e:
         add("database", "fail", f"{type(e).__name__}: {e}")
 
+    # the browser server and the submission gate
     try:
+        import mcp_browser
+        servers = (json.loads((PROJECT / ".mcp.json").read_text(encoding="utf-8")).get("mcpServers") or {})
+        launcher = "mcp_browser.py" in json.dumps(servers.get("playwright") or {})
+        add("browser server", "ok" if launcher else "warn",
+            f"{mcp_browser.PACKAGE} pinned to {mcp_browser.VERSION}" if launcher else
+            ".mcp.json does not start the browser through scripts/mcp_browser.py, so its version is not pinned")
+    except (OSError, ValueError) as e:
+        add("browser server", "fail", f".mcp.json could not be read: {e}")
+    try:
+        settings = json.loads((PROJECT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        hooks = json.dumps((settings.get("hooks") or {}).get("PreToolUse") or [])
+        installed = "submit_gate.py" in hooks and (PROJECT / ".claude" / "hooks" / "submit_gate.py").exists()
+        add("submission gate", "ok" if installed else "fail",
+            "the hook runs before every browser action" if installed else
+            "the PreToolUse hook for submit_gate.py is missing from .claude/settings.json; "
+            "do not apply to jobs until it is restored")
+    except (OSError, ValueError) as e:
+        add("submission gate", "fail", f".claude/settings.json could not be read: {e}")
+    add("claude code", *claude_code_check())
+
+    try:
+        import keyring
+        backend = type(keyring.get_keyring())
+        usable = "fail" not in backend.__module__ and "null" not in backend.__module__
         address = (load_optional().prefs.get("mail") or {}).get("address")
-        if not address:
+        if not usable:
+            add("mail", "warn", "no system credential store was found, so a mailbox password cannot be saved. "
+                                "On Linux install and unlock gnome-keyring or KWallet (a Secret Service provider).")
+        elif not address:
             add("mail", "warn", "no mail address in preferences; reply sync is off")
         else:
             import secrets_setup

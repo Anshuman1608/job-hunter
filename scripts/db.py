@@ -51,6 +51,18 @@ def transition_problem(old: str | None, new: str) -> str | None:
 JOB_DECISIONS = ("new", "review", "shortlisted", "skipped", "applied")
 ELIGIBILITY = ("eligible", "check", "ineligible")
 RUN_TYPES = ("full", "search", "check", "apply", "scheduled")
+ATTEMPT_MINUTES = 30          # how long a prepared submission attempt stays usable
+
+
+def live_attempt(con, job_id: int | None = None):
+    """The prepared, unexpired submission attempt (for one job, or the newest of any)."""
+    sql = ("SELECT s.*, j.company, j.title, j.url FROM submission_attempts s JOIN jobs j ON j.id = s.job_id "
+           "WHERE s.status = 'prepared' AND s.expires_at > ?")
+    params: list = [now()]
+    if job_id is not None:
+        sql += " AND s.job_id = ?"
+        params.append(job_id)
+    return con.execute(sql + " ORDER BY s.id DESC LIMIT 1", params).fetchone()
 
 EMAIL_CATEGORIES = [
     "acknowledgement", "assessment", "interview", "needs_reply",
@@ -219,9 +231,29 @@ def _step_2(con) -> None:
                 "WHERE eligibility = 'eligible' AND match_notes LIKE '%region not stated%'")
 
 
+def _step_3(con) -> None:
+    """The submission gate: one row per application about to be submitted through the browser."""
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS submission_attempts (
+            id INTEGER PRIMARY KEY,
+            job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+            run_id INTEGER,
+            domain TEXT,
+            status TEXT NOT NULL DEFAULT 'prepared',
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            opened_at TEXT,
+            prompted_at TEXT,
+            prompts INTEGER NOT NULL DEFAULT 0,
+            closed_at TEXT,
+            note TEXT
+        )""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_attempts_status ON submission_attempts(status)")
+
+
 # Ordered upgrade steps. Each must be safe to run on a database that already has its changes,
 # because databases from before schema_version existed are upgraded from step 1.
-MIGRATIONS = [_step_1, _step_2]
+MIGRATIONS = [_step_1, _step_2, _step_3]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

@@ -7,8 +7,8 @@
       "Bash(uv run python scripts/export.py)",
       "Bash(uv run python scripts/insights.py *)",
       "Bash(uv run python scripts/insights.py)",
-      "Bash(uv run python scripts/gmail_sync.py *)",
-      "Bash(uv run python scripts/gmail_sync.py)",
+      "Bash(uv run python scripts/mail_sync.py *)",
+      "Bash(uv run python scripts/mail_sync.py)",
       "Bash(uv run python scripts/secrets_setup.py check)",
       "Bash(uv run python scripts/config.py validate *)",
       "Bash(uv run python scripts/config.py validate)",
@@ -27,8 +27,8 @@
       "PowerShell(uv run python scripts/export.py)",
       "PowerShell(uv run python scripts/insights.py *)",
       "PowerShell(uv run python scripts/insights.py)",
-      "PowerShell(uv run python scripts/gmail_sync.py *)",
-      "PowerShell(uv run python scripts/gmail_sync.py)",
+      "PowerShell(uv run python scripts/mail_sync.py *)",
+      "PowerShell(uv run python scripts/mail_sync.py)",
       "PowerShell(uv run python scripts/secrets_setup.py check)",
       "PowerShell(uv run python scripts/config.py validate *)",
       "PowerShell(uv run python scripts/config.py validate)",
@@ -41,6 +41,27 @@
       "PowerShell(uv run python scripts/onboard.py status)",
       "PowerShell(uv run python scripts/onboard.py status *)",
       "PowerShell(uv run python scripts/onboard.py presets)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__playwright__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/submit_gate.py"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
     ]
   }
 }

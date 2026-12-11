@@ -1,7 +1,7 @@
-"""Read new Gmail messages that look like replies to job applications.
+"""Read new messages in the mailbox that look like replies to job applications.
 
-    uv run python scripts/gmail_sync.py                      # everything since the last sync
-    uv run python scripts/gmail_sync.py --since 2026-11-01   # re-scan from a date
+    uv run python scripts/mail_sync.py                      # everything since the last sync
+    uv run python scripts/mail_sync.py --since 2026-11-01   # re-scan from a date
 
 Read-only: the inbox is opened with readonly=True and messages are fetched with BODY.PEEK,
 so nothing is sent, deleted, moved or marked as read.
@@ -23,22 +23,13 @@ import sys
 from email.utils import getaddresses, parsedate_to_datetime
 
 import db
-from secrets_setup import get_password, gmail_address, imap_host
+from gate import ATS_DOMAINS
+from secrets_setup import get_password, imap_host, mail_address
 from sources.common import strip_html
 
 EMAILS = db.DATA / "emails"
 BODY_LIMIT = 5000
 
-# Mail systems that applicant tracking systems and job sites send from.
-ATS_DOMAINS = [
-    "greenhouse.io", "greenhouse-mail.io", "lever.co", "ashbyhq.com", "myworkday.com", "workday.com",
-    "myworkdayjobs.com", "successfactors.com", "successfactors.eu", "icims.com", "smartrecruiters.com",
-    "taleo.net", "jobvite.com", "workable.com", "workablemail.com", "recruitee.com", "teamtailor.com",
-    "bamboohr.com", "zohorecruit.com", "darwinbox.in", "keka.com", "freshteam.com", "turbohire.co",
-    "naukri.com", "linkedin.com", "instahyre.com", "wellfound.com", "hirist.tech", "hirist.com",
-    "cutshort.io", "iimjobs.com", "indeed.com", "foundit.in", "hackerrank.com", "hackerearth.com",
-    "codility.com", "codesignal.com", "calendly.com",
-]
 HIRING_WORDS = re.compile(
     r"\b(appl(y|ied|ication|icant)|interview|assessment|coding (test|challenge)|take[- ]home|offer|"
     r"candidate|candidature|recruit\w*|talent|hiring|shortlist\w*|resume|cv|next steps?|"
@@ -160,10 +151,10 @@ def main() -> int:
     ap.add_argument("--max", type=int, default=60, help="stop after this many candidate emails")
     args = ap.parse_args()
 
-    address = gmail_address()
+    address = mail_address()
     secret = get_password(address)
     if not secret:
-        print(json.dumps({"error": "No Gmail app password stored. The user must run, in their own terminal: "
+        print(json.dumps({"error": "No mailbox password stored. The user must run, in their own terminal: "
                                    "uv run python scripts/secrets_setup.py set"}))
         return 1
 
@@ -175,7 +166,7 @@ def main() -> int:
             imap = imaplib.IMAP4_SSL(imap_host(), 993, timeout=60)
             imap.login(address, secret)
         except (imaplib.IMAP4.error, OSError) as e:
-            print(json.dumps({"error": f"Gmail login failed: {e}"}))
+            print(json.dumps({"error": f"Mail login to {imap_host()} failed: {e}"}))
             return 1
         status, _ = imap.select(args.folder, readonly=True)
         if status != "OK":
