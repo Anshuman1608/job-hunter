@@ -27,7 +27,8 @@
 
 | | |
 |---|---|
-| **Finds jobs** | Searches about 100 company career boards (Greenhouse, Lever, Ashby) and five remote job boards, then filters by title, location and experience. |
+| **Finds jobs** | Searches about 100 company career boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee) and five remote job boards, then filters by title, location and experience. Add any company on those platforms by its careers page address. |
+| **Keeps the list honest** | Notices when a posting has closed, been reposted, or changed since it was scored, and never offers a closed one. |
 | **Scores them** | A rule-based estimate first, then Claude reads the full posting and gives a match score with the reasons and the main gap. |
 | **Applies** | Fills application forms in a real Chrome window through Playwright. You approve each submission before it is sent. |
 | **Tracks** | One local database feeds an Excel workbook with a sheet per month and an interactive dashboard. |
@@ -131,6 +132,7 @@ Type these in Claude Code, inside this folder.
 | `/job-hunt insights` | Reply rates by source and location, and the skills good-fit jobs ask for that your resume does not mention. |
 | `/job-hunt why <company or title>` | Why a job was stored, dropped, or never shown. |
 | `/job-hunt doctor` | Checks the installation: tools, config, database, stored mail password. |
+| `/job-hunt add-company <careers page address>` | Adds a company's board to the search, if it runs on a supported hiring platform. |
 | `/job-hunt profile` | Your resume changed: re-reads it, updates the profile and proposes changes to the search. |
 | `/job-hunt reset` | Lists your personal data (tracker, config, browser logins, stored password) and deletes the parts you choose, after you confirm. |
 
@@ -187,7 +189,7 @@ Four local files in `config/`, each with a tracked `*.example.json` to copy from
 | `searches/default.json` | The search profile: which job titles to keep and drop, weighted keywords, seniority words, and the skills the gap report counts. These are search terms, not claims about you. |
 | `answers.json` | Answers to common form questions, plus the questions Claude must always ask you about. |
 
-Nothing about a field of work or a country is built into the code; it all comes from these files. `config/companies.json` lists the career boards to search. Add a company by putting its board token under `greenhouse`, `lever` or `ashby`.
+Nothing about a field of work or a country is built into the code; it all comes from these files. `config/companies.json` is a starter list of career boards. To add a company, give Claude its careers page (`/job-hunt add-company <address>`), or run `uv run python scripts/companies.py add <address>`: it works out the hiring platform, checks the feed answers, and saves the board to `config/companies.local.json`, which is yours.
 
 **How the search filters.** A title containing an exclude term is dropped. A title matching one of the wanted lists goes on to the location, experience and keyword checks. A title matching nothing is dropped too, unless `review_min_weight` is set and its description mentions enough of your keywords; then it is stored for review. Every dropped posting is logged with the reason, and `/job-hunt why <company or title>` tells you what happened to it.
 
@@ -210,6 +212,10 @@ uv run python scripts/resume.py --resume <file>  # read a resume (PDF, DOCX, TXT
 uv run python scripts/onboard.py status          # which setup step is next
 uv run python scripts/preview.py                 # what the search keeps and drops; stores nothing
 uv run python scripts/search.py --why "acme"     # what happened to postings matching a company or title
+
+# Companies
+uv run python scripts/companies.py add "https://jobs.lever.co/acme" --name "Acme"   # add a company board
+uv run python scripts/companies.py list          # every board, with what the last search found on it
 
 # Tracker
 uv run python scripts/tracker.py --help          # every command
@@ -299,7 +305,8 @@ plan.html                  the plan for the next version
 | Area | State |
 |---|---|
 | Tracker, workbook, dashboard | Working |
-| Job search across all sources | Working |
+| Job search across all sources | Working. Workable, SmartRecruiters and Recruitee were added later and checked against their live feeds |
+| Closed, reposted and changed postings | Working in tests; needs a few real searches over several days to be seen in practice |
 | Reply sync | Working; checked against a real Gmail inbox. Other IMAP providers use the same code and are not yet confirmed by a real run |
 | Resume onboarding | Working; tested with three sample resumes in different fields |
 | Submission gate | Working in tests; the hook decisions follow the current Claude Code documentation |
@@ -307,4 +314,4 @@ plan.html                  the plan for the next version
 | Follow-ups, interview prep, insights | Working |
 | Applying through the browser | Built; reliability varies by site, and forms that fail are reported with a link so you can finish by hand |
 
-Not built: scheduled runs, sending email, calendar entries, and paid job APIs.
+Not built: Workday boards (its unofficial endpoint refused automated requests when tried), Adzuna (needs an API key), scheduled runs, sending email, calendar entries, and paid job APIs.

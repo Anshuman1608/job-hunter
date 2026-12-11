@@ -91,6 +91,24 @@ def job(*, company, title, location, url, source, description="", remote=False,
     }
 
 
+class Postings(list):
+    """What a fetch returns: the postings kept, plus what is known about the fetch itself.
+
+    complete  True when every page was read, no detail request failed and nothing was cut
+              off by a page limit. Only a complete fetch can show that a posting has gone.
+    live      for a company board: the URL of every posting on it, kept or not.
+    """
+
+    def __init__(self, items=(), complete: bool = True, live=None):
+        super().__init__(items)
+        self.complete = complete
+        self.live = set(live) if live is not None else None
+
+    @property
+    def total(self) -> int | None:
+        return len(self.live) if self.live is not None else None
+
+
 def salary_text(lo, hi, currency="", period="") -> str | None:
     if not lo and not hi:
         return None

@@ -1,18 +1,22 @@
-"""Free remote-job boards with public JSON APIs. No keys needed."""
+"""Free remote-job boards with public JSON APIs. No keys needed.
+
+Each returns a Postings list. A board read only as far as a page limit reports complete=False:
+it shows the newest postings, not everything on the board.
+"""
 from __future__ import annotations
 
 from urllib.parse import quote
 
-from .common import fetch_json, job, salary_text, strip_html
+from .common import Postings, fetch_json, job, salary_text, strip_html
 
 
 def remotive() -> list[dict]:
     data = fetch_json("https://remotive.com/api/remote-jobs")
-    return [job(company=j.get("company_name"), title=j.get("title"), location="Remote", remote=True,
+    return Postings(job(company=j.get("company_name"), title=j.get("title"), location="Remote", remote=True,
                 region=j.get("candidate_required_location") or "", url=j.get("url"), source="remotive",
                 description=strip_html(j.get("description")), posted=j.get("publication_date"),
                 salary=j.get("salary") or None)
-            for j in data.get("jobs", [])]
+            for j in data.get("jobs", []))
 
 
 def remoteok() -> list[dict]:
@@ -25,7 +29,7 @@ def remoteok() -> list[dict]:
                        region=j.get("location") or "", url=j.get("url") or j.get("apply_url"),
                        source="remoteok", description=strip_html(j.get("description")), posted=j.get("date"),
                        salary=salary_text(j.get("salary_min"), j.get("salary_max"), "USD", "year")))
-    return out
+    return Postings(out, complete=False)          # the feed carries only the newest postings
 
 
 def arbeitnow(pages: int = 3) -> list[dict]:
@@ -41,7 +45,9 @@ def arbeitnow(pages: int = 3) -> list[dict]:
                            remote=bool(j.get("remote")), region="Europe",
                            url=j.get("url"), source="arbeitnow", description=strip_html(j.get("description")),
                            posted=j.get("created_at")))
-    return out
+    else:
+        return Postings(out, complete=False)      # stopped at the page limit, not at the end
+    return Postings(out)
 
 
 def himalayas(pages: int = 10, page_size: int = 20) -> list[dict]:
@@ -63,17 +69,21 @@ def himalayas(pages: int = 10, page_size: int = 20) -> list[dict]:
                                               j.get("salaryPeriod"))))
         if len(rows) < page_size:
             break
-    return out
+    else:
+        return Postings(out, complete=False)
+    return Postings(out)
 
 
 def jobicy(tags: tuple[str, ...] = ()) -> list[dict]:
     """Tags come from source_tags.jobicy in the search profile; with none, the newest jobs of any kind."""
-    out, seen = [], set()
+    out, seen, complete = [], set(), True
     for tag in tags or ("",):
         try:
             data = fetch_json("https://jobicy.com/api/v2/remote-jobs?count=50" + (f"&tag={quote(tag)}" if tag else ""))
         except Exception:
+            complete = False
             continue  # an unknown tag returns an error; the others still count
+        complete = complete and len(data.get("jobs", [])) < 50      # 50 is the most the feed returns
         for j in data.get("jobs", []):
             if j.get("id") in seen:
                 continue
@@ -84,7 +94,7 @@ def jobicy(tags: tuple[str, ...] = ()) -> list[dict]:
                            posted=j.get("pubDate"),
                            salary=salary_text(j.get("salaryMin"), j.get("salaryMax"), j.get("salaryCurrency"),
                                               j.get("salaryPeriod"))))
-    return out
+    return Postings(out, complete=complete)
 
 
 BOARDS = {

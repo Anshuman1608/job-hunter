@@ -251,9 +251,37 @@ def _step_3(con) -> None:
     con.execute("CREATE INDEX IF NOT EXISTS idx_attempts_status ON submission_attempts(status)")
 
 
+def _step_4(con) -> None:
+    """Posting hygiene: which board a job came from, whether it is still open, what it pays."""
+    _add_columns(con, [
+        ("jobs", "board", "TEXT"),                       # "greenhouse:acme" for a company board
+        ("jobs", "description_hash", "TEXT"),
+        ("jobs", "changed_since_scored", "INTEGER NOT NULL DEFAULT 0"),
+        ("jobs", "missing_fetches", "INTEGER NOT NULL DEFAULT 0"),
+        ("jobs", "closed_at", "TEXT"),
+        ("jobs", "repost_of", "INTEGER"),
+        ("jobs", "salary_min", "REAL"), ("jobs", "salary_max", "REAL"),
+        ("jobs", "salary_currency", "TEXT"), ("jobs", "salary_period", "TEXT"),
+    ])
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS source_state (
+            board TEXT PRIMARY KEY,
+            source TEXT NOT NULL,
+            last_fetch_at TEXT,
+            last_complete_at TEXT,
+            last_complete_count INTEGER,
+            last_count INTEGER,
+            last_kept INTEGER,
+            complete INTEGER,
+            suspect_streak INTEGER NOT NULL DEFAULT 0,
+            error TEXT
+        )""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_jobs_board ON jobs(board)")
+
+
 # Ordered upgrade steps. Each must be safe to run on a database that already has its changes,
 # because databases from before schema_version existed are upgraded from step 1.
-MIGRATIONS = [_step_1, _step_2, _step_3]
+MIGRATIONS = [_step_1, _step_2, _step_3, _step_4]
 SCHEMA_VERSION = len(MIGRATIONS)
 
 

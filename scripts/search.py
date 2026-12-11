@@ -10,6 +10,10 @@ Claude then reads the best ones (tracker.py job --job-id N) and gives the real m
 Jobs whose title matched no list but whose description fits are stored as 'review'.
 
 Every posting that is discarded is written, with the reason, to data/logs/search-<time>.jsonl.
+
+Each run also records how complete every fetch was, marks stored jobs closed when their
+company board no longer lists them (see hygiene.py), links a repost to the posting it
+replaces, and flags a scored job whose description has changed.
 """
 from __future__ import annotations
 
@@ -23,6 +27,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import config
 import db
+import hygiene
+import salary
 from matching import Blocklist, LocationMatcher, PreScorer, TitleFilter
 from sources.ats import ATS
 from sources.boards import BOARDS
@@ -79,6 +85,7 @@ class Screen:
         self.min_pre = search["min_pre_score"]
         self.review_min = search["review_min_weight"]
         self.max_age = prefs["max_posting_age_days"]
+        self.pay = prefs.get("salary") or {}
         self.log: list[dict] = []     # one record per discarded posting
 
     def discard(self, j: dict, stage: str, reason: str, term: str = "") -> None:
@@ -137,6 +144,9 @@ class Screen:
             if self.wishlist.blocks(j["company"]):
                 scored["score"] = min(100, scored["score"] + WISHLIST_BONUS)
                 scored["notes"] = "; ".join(n for n in (scored["notes"], "on your wishlist") if n)
+            pay = salary.parse(j.get("salary"))
+            if salary.below_expectation(pay, self.pay):
+                scored["notes"] = "; ".join(n for n in (scored["notes"], "pay range is below your expectation") if n)
             if for_review:
                 if scored["weight"] < self.review_min:
                     drops["title"] += 1
@@ -156,7 +166,7 @@ class Screen:
             unclear = "region not stated" in place["note"]
             candidates.append({**j, "location": where[:200], "key": key, "pre_score": scored["score"],
                                "weight": scored["weight"], "tier": place["priority"], "tier_label": place["label"],
-                               "notes": scored["notes"], "decision": "review" if for_review else "new",
+                               "notes": scored["notes"], "pay": pay, "decision": "review" if for_review else "new",
                                "eligibility": "check" if unclear else "eligible",
                                "eligibility_reason": "remote, region not stated" if unclear else None})
 
@@ -169,12 +179,17 @@ class Screen:
         return [c for c in candidates if id(c) not in over_cap], drops
 
 
-def fetch(wanted: set[str], companies: dict, search: dict, keep_for) -> tuple[list[dict], dict, list[str]]:
-    """Fetch every wanted source concurrently. One failing source never stops the run."""
+def fetch(wanted: set[str], companies: dict, search: dict, keep_for) -> tuple[list[dict], dict, list[str], list[dict]]:
+    """Fetch every wanted source concurrently. One failing source never stops the run.
+
+    Returns (postings, count per source, errors, one state per fetch). A state says whether the
+    fetch was complete and, for a company board, which postings are live on it.
+    """
     tasks = {}
     fetched: dict[str, int] = {}
     errors: list[str] = []
     raw: list[dict] = []
+    states: list[dict] = []
     with ThreadPoolExecutor(10) as pool:
         for name, fn in BOARDS.items():
             if name in wanted:
@@ -190,17 +205,30 @@ def fetch(wanted: set[str], companies: dict, search: dict, keep_for) -> tuple[li
                 jobs = fut.result()
             except Exception as e:
                 errors.append(f"{label}: {type(e).__name__}: {e}")
+                states.append({"source": source, "board": label, "complete": False, "live": None, "kept": 0,
+                               "error": f"{type(e).__name__}: {e}"[:200]})
                 continue
+            if label != source:               # a company board: remember which one each posting came from
+                for j in jobs:
+                    j["board"] = label
+            states.append({"source": source, "board": label, "complete": getattr(jobs, "complete", None),
+                           "live": getattr(jobs, "live", None), "kept": len(jobs), "error": None})
             fetched[source] = fetched.get(source, 0) + len(jobs)
             raw.extend(jobs)
-    return raw, fetched, errors
+    return raw, fetched, errors, states
 
 
 def load_companies() -> dict:
+    """The shipped company boards plus the user's own (config/companies.local.json)."""
     companies = config._read(config.config_dir() / "companies.json")
     if companies is None:
         raise config.ConfigError("Missing config/companies.json.")
-    return companies
+    local = config._read(config.config_dir() / "companies.local.json") or {}
+    merged = {k: (dict(v) if isinstance(v, dict) else v) for k, v in companies.items()}
+    for kind, boards in local.items():
+        if isinstance(boards, dict):
+            merged[kind] = {**(merged.get(kind) or {}), **boards}
+    return merged
 
 
 def main() -> int:
@@ -234,7 +262,7 @@ def main() -> int:
         sys.exit(f"Unknown source(s): {', '.join(sorted(unknown))}")
 
     screen = Screen(cfg)
-    raw, fetched, errors = fetch(wanted, companies, search, screen.keep_for)
+    raw, fetched, errors, states = fetch(wanted, companies, search, screen.keep_for)
     filtered_at_source = len(screen.log)
     candidates, drops = screen.run(raw, dt.date.today())
     log, discard = screen.log, screen.discard
@@ -242,27 +270,68 @@ def main() -> int:
     # ---- store what is new
     con = db.connect()
     added = []
+    changed, reposted = [], []
+    upkeep = {"closed": [], "reopened": [], "suspect": [], "incomplete": []}
     try:
         with con:
             for c in sorted(candidates, key=lambda c: (-c["pre_score"], c["tier"])):
-                if con.execute("SELECT 1 FROM jobs WHERE dedupe_key = ? OR url = ?", (c["key"], c["url"])).fetchone():
+                known = con.execute("SELECT id, company, title, url, closed_at, match_notes FROM jobs "
+                                    "WHERE dedupe_key = ? OR url = ?", (c["key"], c["url"])).fetchone()
+                if known and known["closed_at"] and known["url"] != c["url"]:
+                    # the same role at the same place, posted again under a new address
+                    drops["already_in_tracker"] += 1
+                    discard(c, "dedupe", "ALREADY_IN_TRACKER", "reposted")
+                    reposted.append({"job_id": known["id"], "company": known["company"], "title": known["title"]})
+                    if not args.dry_run:
+                        note = "; ".join(n for n in (known["match_notes"], f"reposted {db.now()[:10]}") if n)
+                        con.execute("UPDATE jobs SET url = ?, posted_date = ?, closed_at = NULL, missing_fetches = 0, "
+                                    "board = COALESCE(?, board), match_notes = ? WHERE id = ?",
+                                    (c["url"], c["posted"], c.get("board"), note, known["id"]))
+                        if hygiene.note_change(con, known["id"], c["description"]):
+                            changed.append({"job_id": known["id"], "company": known["company"],
+                                            "title": known["title"]})
+                    continue
+                if known:
                     drops["already_in_tracker"] += 1
                     discard(c, "dedupe", "ALREADY_IN_TRACKER")
+                    if not args.dry_run:
+                        if c.get("board"):
+                            con.execute("UPDATE jobs SET board = COALESCE(board, ?) WHERE id = ?",
+                                        (c["board"], known["id"]))
+                        if hygiene.note_change(con, known["id"], c["description"]):
+                            changed.append({"job_id": known["id"], "company": known["company"],
+                                            "title": known["title"]})
                     continue
                 job_id = None
+                earlier = hygiene.earlier_posting(con, c["company"], c["title"])
+                if earlier:
+                    seen = f"reposted; first seen {earlier['first_seen'][:10]}"
+                    if earlier["applied_at"]:
+                        seen += f", you applied to that posting on {earlier['applied_at'][:10]} ({earlier['status']})"
+                    c["notes"] = "; ".join(n for n in (c["notes"], seen) if n)
+                    reposted.append({"job_id": None, "company": c["company"], "title": c["title"],
+                                     "earlier_job_id": earlier["id"]})
+                pay = c.get("pay") or {}
                 if not args.dry_run:
                     job_id = con.execute(
                         "INSERT INTO jobs (company, title, location, remote, url, source, description, posted_date, "
                         "salary, match_notes, decision, dedupe_key, first_seen, pre_score, location_tier, "
-                        "campaign, eligibility, eligibility_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "campaign, eligibility, eligibility_reason, board, description_hash, repost_of, "
+                        "salary_min, salary_max, salary_currency, salary_period) "
+                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (c["company"], c["title"], c["location"], int(c["remote"]), c["url"], c["source"],
                          c["description"], c["posted"], c["salary"], c["notes"] or None, c["decision"], c["key"],
                          db.now(), c["pre_score"], c["tier"], cfg.campaign, c["eligibility"],
-                         c["eligibility_reason"])).lastrowid
+                         c["eligibility_reason"], c.get("board"), hygiene.description_hash(c["description"]),
+                         earlier["id"] if earlier else None, pay.get("min"), pay.get("max"), pay.get("currency"),
+                         pay.get("period"))).lastrowid
                 added.append({"job_id": job_id, "pre_score": c["pre_score"], "company": c["company"],
                               "title": c["title"], "location": c["location"], "tier": c["tier_label"],
                               "source": c["source"], "notes": c["notes"], "url": c["url"],
                               "decision": c["decision"], "eligibility": c["eligibility"]})
+            if not args.dry_run:
+                hygiene.adopt_boards(con, companies, ATS)
+                upkeep = hygiene.record_sources(con, states)
     finally:
         con.close()
 
@@ -282,6 +351,12 @@ def main() -> int:
         "new_by_location": by_tier,
         "errors": errors,
         "config_warnings": cfg.warnings,
+        "sources_incomplete": sorted(s["board"] for s in states if s["complete"] is False and not s["error"]),
+        "sources_suspect": upkeep["suspect"],
+        "closed": upkeep["closed"],
+        "reopened": upkeep["reopened"],
+        "reposted": reposted,
+        "changed_since_scored": changed,
         "top": new[:args.top],
         "review": [a for a in added if a["decision"] == "review"],
     }

@@ -164,7 +164,7 @@ def gather(con) -> dict:
     brief = build_brief(con, stats, due, open_jobs, min_match, tier_label, days)
 
     return {
-        "app": dashboard_data.build_payload(con, prefs, cfg.profile, stats, due),
+        "app": dashboard_data.build_payload(con, prefs, cfg.profile, stats, due, cfg.search),
         "brief": brief,
         "pipeline": pipeline,
         "days": days,

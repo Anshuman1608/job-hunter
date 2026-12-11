@@ -379,7 +379,8 @@ function monthSeries(apps) {
 
 /* ---------- state and routing ---------- */
 const LIVE = D ? D.apps.filter(a => a.status !== "apply_failed") : [];
-const OPEN = D ? D.jobs.filter(j => j.decision !== "skipped") : [];
+const OPEN = D ? D.jobs.filter(j => j.decision !== "skipped" && !j.closed) : [];
+const jobMarks = j => [j.closed && h("span", { class: "badge gray", text: "Closed " + sdate(j.closed) }), j.eligibility === "ineligible" && h("span", { class: "badge red", title: j.eligibilityReason, text: "Not eligible" }), j.eligibility === "check" && h("span", { class: "badge amber", title: j.eligibilityReason, text: "Check eligibility" }), j.changed && h("span", { class: "badge amber", text: "Changed since scored" }), j.reposted && h("span", { class: "badge blue", text: "Reposted" })].filter(Boolean);
 const ROUTES = [
   ["Workspace", [["overview", "Overview", "home"], ["applications", "Applications", "briefcase"], ["discovery", "Job Discovery", "compass"],
     ["shortlisted", "Shortlisted Jobs", "star"], ["followups", "Follow-ups", "bell"], ["contacts", "Recruiters & Contacts", "users"]]],
@@ -494,7 +495,7 @@ function openApp(id) {
 }
 function openJob(id) {
   const j = D.jobs.find(x => x.id === id); if (!j) return;
-  drawer([avatar(j.company), h("div", { class: "grow" }, h("h2", { text: j.title }), h("div", { class: "muted", text: j.company }), h("div", { style: "margin-top:8px" }, scoreChip(j.score, !j.evaluated), " ", j.decision === "shortlisted" && h("span", { class: "badge green", text: "Shortlisted" }), j.decision === "skipped" && h("span", { class: "badge gray", text: "Skipped" })))],
+  drawer([avatar(j.company), h("div", { class: "grow" }, h("h2", { text: j.title }), h("div", { class: "muted", text: j.company }), h("div", { style: "margin-top:8px" }, scoreChip(j.score, !j.evaluated), " ", j.decision === "shortlisted" && h("span", { class: "badge green", text: "Shortlisted" }), j.decision === "skipped" && h("span", { class: "badge gray", text: "Skipped" }), " ", jobMarks(j)))],
     [facts([["Location", j.location], ["Arrangement", j.arrangement], ["Location priority", j.tierLabel], ["Source", j.source], ["Found", fdate(j.found)], ["Posted", fdate(j.posted)], ["Salary", j.salary]]),
      section("Match details", h("div", { class: "muted" }, j.evaluated ? (j.notes || "Read in full and scored " + j.score + " out of 100.") :
        "This score is an estimate from the job title, keywords in the description, location and seniority. The posting has not been read in full yet." + (j.notes ? " Note: " + j.notes + "." : ""))),
@@ -506,8 +507,8 @@ function openJob(id) {
 function jobRow(j) {
   return clickable(h("li", { class: "click" }, avatar(j.company),
     h("div", { class: "grow" }, h("div", { class: "strong clip", text: j.title }), h("div", { class: "muted small clip", text: [j.company, j.location, j.arrangement, j.source, j.found && "found " + sdate(j.found)].filter(Boolean).join(", ") })),
-    scoreChip(j.score, !j.evaluated),
-    h("div", { class: "actions" }, linkBtn("View", j.url, "quiet"), j.decision === "new" ? cmdBtn("Shortlist", "/job-hunt shortlist job " + j.id, "quiet") : null, cmdBtn("Apply", "/job-hunt apply " + j.id))), () => openJob(j.id));
+    jobMarks(j), scoreChip(j.score, !j.evaluated),
+    h("div", { class: "actions" }, linkBtn("View", j.url, "quiet"), j.decision === "new" && !j.closed ? cmdBtn("Shortlist", "/job-hunt shortlist job " + j.id, "quiet") : null, j.closed || j.eligibility === "ineligible" ? null : cmdBtn("Apply", "/job-hunt apply " + j.id))), () => openJob(j.id));
 }
 function pager(st, total, size, rerender) {
   const pages = Math.max(1, Math.ceil(total / size)); st.page = Math.min(st.page, pages);
@@ -692,6 +693,12 @@ const PAGES = {
     const fresh = card("Data freshness", "This page is a snapshot; it updates each time Claude runs the export", facts([["Dashboard generated", fdate(D.meta.generated)], ["Inbox last read", fdate(D.meta.lastEmailSync) || "Never"], ["Jobs last searched", fdate(D.meta.lastSearch) || "Never"], ["Minimum match score", D.meta.minMatch]])); fresh.classList.add("c5");
     const runs = h("section", { class: "card c7" }, h("header", { style: "padding-bottom:10px" }, h("div", null, h("h2", { text: "Recent runs" }), h("p", { text: "The last five full /job-hunt runs" }))), D.runs.length ? h("div", { class: "tablewrap" }, h("table", null, h("thead", null, h("tr", null, h("th", { text: "Finished" }), ["Jobs found", "Applied", "Emails read"].map(t => h("th", { class: "r", text: t })))), h("tbody", null, D.runs.map(r => h("tr", null, h("td", { class: "num", text: fdate((r.finished_at || r.started_at || "").slice(0, 16)) }), h("td", { class: "r num", text: r.jobs_found }), h("td", { class: "r num", text: r.jobs_applied }), h("td", { class: "r num", text: r.emails_processed })))))) : empty("No full runs logged yet", "Run /job-hunt in Claude Code."));
     page.append(h("div", { class: "grid" }, prefs, look), h("div", { class: "grid" }, runs, fresh));
+    const sp = Object.entries(D.searchProfile || {}), src = Object.entries(D.sources || {});
+    if (sp.length || src.length) {
+      const what = card("What the search looks for", "From config/searches/default.json. To change it, tell Claude; /job-hunt why <company or title> explains a missing job.", sp.length ? facts(sp) : empty("No search profile yet", "Run /job-hunt setup.")); what.classList.add("c7");
+      const where = card("Sources", "From the most recent search", src.length ? facts(src) : empty("No search has run yet", "Run /job-hunt search.")); where.classList.add("c5");
+      page.append(h("div", { class: "grid" }, what, where));
+    }
   },
 };
 

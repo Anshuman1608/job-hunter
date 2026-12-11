@@ -51,7 +51,7 @@ def fetch(cfg: config.Config, wanted: set[str]) -> dict:
             return verdict
         return keep
 
-    raw, fetched, errors = search_mod.fetch(wanted, search_mod.load_companies(), cfg.search, keep_for)
+    raw, fetched, errors, _states = search_mod.fetch(wanted, search_mod.load_companies(), cfg.search, keep_for)
     return {"fetched_at": dt.datetime.now().isoformat(timespec="seconds"), "key": fetch_key(cfg, sorted(wanted)),
             "fetched_by_source": dict(sorted(fetched.items())), "errors": errors,
             "outside_location": len(screen.log), "postings": raw, "seen": seen}

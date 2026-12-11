@@ -65,7 +65,7 @@
 <header>
   <h1>Job Hunter v2 - Implementation Plan</h1>
   <p>Making the skill work for anyone who hands it a resume, and adding the features v1 left out. Plan dated 11 December 2026. What existed before this plan is described in the <a href="docs/technical.html">v1 technical documentation</a>.</p>
-  <p style="margin-top:10px"><span class="tag ok">Phase 0 done</span> <span class="tag ok">Phase 1 done</span> <span class="tag ok">Phase 2 done</span> <span class="tag ok">Phase 3 done, except a run by a second person</span> <span class="tag warn">Phase 4 next</span></p>
+  <p style="margin-top:10px"><span class="tag ok">Phase 0 done</span> <span class="tag ok">Phase 1 done</span> <span class="tag ok">Phase 2 done</span> <span class="tag ok">Phase 3 done, except a run by a second person</span> <span class="tag ok">Phase 4 done, except Workday and Adzuna</span> <span class="tag warn">Phase 5 next</span></p>
 </header>
 
 <nav>
@@ -287,8 +287,8 @@ LICENSE  CONTRIBUTING.md  SECURITY.md</pre>
     <tr><th>Source</th><th>Access</th><th>Status</th></tr>
     <tr><td>Greenhouse, Lever, Ashby, five remote boards</td><td>As v1</td><td><span class="tag ok">Keep</span> Jobicy tags from <code>source_tags</code></td></tr>
     <tr><td>Workable, SmartRecruiters, Recruitee</td><td>Public per-company posting feeds</td><td><span class="tag warn">New</span> endpoints to be confirmed against live documentation</td></tr>
-    <tr><td>Workday</td><td>Per-tenant JSON search endpoint behind each careers site</td><td><span class="tag warn">New, uncertain</span> not an official API; built last and isolated</td></tr>
-    <tr><td>Adzuna</td><td>API with a free key</td><td><span class="tag warn">Optional</span> planned in v1, never built; the only source with on-site roles by country</td></tr>
+    <tr><td>Workday</td><td>Per-tenant JSON search endpoint behind each careers site</td><td><span class="tag warn">Not built</span> not an official API. Tried in phase 4: the endpoint answered 429 (too many requests) to a single plain request, so it is left out rather than worked around.</td></tr>
+    <tr><td>Adzuna</td><td>API with a free key</td><td><span class="tag warn">Not built</span> needs an API key that only the user can create, so it could not be tested; still the only source with on-site roles by country.</td></tr>
   </table>
   <ul>
     <li><b><code>/job-hunt add-company &lt;careers url&gt;</code></b>: detects the ATS and board token from the URL or page, checks the feed responds, and adds it to <code>config/companies.local.json</code> (personal, ignored by git). The shipped <code>companies.json</code> stays a starter list, with each entry tagged by field and region so setup can enable the relevant ones.</li>
@@ -502,7 +502,7 @@ LICENSE  CONTRIBUTING.md  SECURITY.md</pre>
     <ul>
       <li>Workable, SmartRecruiters and Recruitee; <code>add-company</code>; tagged starter list; <code>companies.local.json</code>.</li>
       <li>Completeness reporting for every source; closed and reposted detection; changed-description flag; salary parsing; dashboard markers and the search-profile page.</li>
-      <li>Workday and Adzuna last, each behind its own switch.</li>
+      <li>Workday and Adzuna last, each behind its own switch. <b>Not built:</b> see the sources table. The starter list is not tagged by field and region either; instead <code>companies.py list</code> shows, per board, how many postings the last search found in the user's locations, which is measured instead of guessed.</li>
     </ul>
     <p class="done"><b>Done when:</b> a company added by URL appears in the next search, a posting removed from a board is marked closed after two complete fetches, and a simulated partial fetch closes nothing.</p>
   </div>

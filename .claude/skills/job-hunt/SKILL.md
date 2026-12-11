@@ -37,6 +37,7 @@ If a script reports v1 config files, tell the user once and offer to run `config
 | `search` | Search and score, show the shortlist, do not apply. |
 | `apply <url or job id>` | Apply to that one job and track it. For a URL, add it first with `tracker.py add-job`. |
 | `shortlist job <id>` | `tracker.py decide-job --job-id N --decision shortlisted`, after reading and scoring the job if it has no match score yet. |
+| `add-company <careers page address>` | `companies.py add "<address>" --name "<Company>"`. Report what it found (platform, open postings) or pass on its message if the platform is not supported. `companies.py list` shows every board and what the last search found on it. |
 | `why <company or title>` | `search.py --why "<text>"`: explain in plain words why a job was stored, dropped or never seen, and suggest a change to the search profile if the drop looks wrong. |
 | `doctor` | `config.py doctor`; explain anything that is not ok and how to fix it. |
 | `reset` | `scripts/reset.py` lists the personal data stored here. Show the list, ask which parts to delete (data, config, browser, password, or all) and say plainly that there is no undo. Only after an explicit yes, run `reset.py --delete <parts> --yes`. |
@@ -52,7 +53,7 @@ If a script reports v1 config files, tell the user once and offer to run `config
 1. `tracker.py backup`, then `tracker.py run-start --type full`. If it reports interrupted runs, tell the user what the last one had finished.
 2. Reply sync, as for `check`. If no mailbox password is stored yet, say so once and carry on with the rest.
 3. `tracker.py due --mark-ghosted`. Report upcoming interviews, overdue actions and follow-ups first, since those matter more than new applications. Offer prep notes for any interview without one.
-4. `search.py`. Report how many new jobs were stored and any source errors; a failed source is not a reason to stop.
+4. `search.py`. Report how many new jobs were stored and any source errors; a failed source is not a reason to stop. Also report, briefly, anything in `closed` that was shortlisted, `reposted` roles (say so if the user applied to the earlier posting), `changed_since_scored` (read and score those again in the next step), and `sources_suspect`.
 5. Score the new jobs by reading them, following [reference/scoring.md](reference/scoring.md). Read tier 1 locations first.
 6. Show the shortlist as a table: match score, eligibility, company, role, location, why it fits, main gap, link. Ask which ones to apply to. Then, separately and briefly, list any jobs the search stored for review (title matched nothing, description fits) and ask whether any should be looked at.
 7. Apply to the approved jobs one at a time, following [reference/apply-playbook.md](reference/apply-playbook.md).

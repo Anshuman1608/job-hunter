@@ -15,6 +15,8 @@ from pathlib import Path
 import config
 import db
 import gate
+import hygiene
+import salary
 from matching import Blocklist
 
 
@@ -77,11 +79,15 @@ def cmd_add_job(con, a):
     description = a.description
     if a.description_file:
         description = Path(a.description_file).read_text(encoding="utf-8", errors="replace")
+    pay = salary.parse(a.salary) or {}
     cur = con.execute(
         "INSERT INTO jobs (company, title, location, remote, url, source, description, posted_date, salary, "
-        "match_score, match_notes, decision, dedupe_key, first_seen) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "match_score, match_notes, decision, dedupe_key, first_seen, description_hash, salary_min, salary_max, "
+        "salary_currency, salary_period) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (a.company.strip(), a.title.strip(), a.location, int(a.remote), a.url, a.source, description,
-         a.posted_date, a.salary, a.score, a.match_notes, "shortlisted" if a.shortlist else "new", key, db.now()))
+         a.posted_date, a.salary, a.score, a.match_notes, "shortlisted" if a.shortlist else "new", key, db.now(),
+         hygiene.description_hash(description), pay.get("min"), pay.get("max"), pay.get("currency"),
+         pay.get("period")))
     return {"job_id": cur.lastrowid, "duplicate": False}
 
 
@@ -89,7 +95,7 @@ def cmd_score_job(con, a):
     if a.eligibility == "ineligible" and not a.eligibility_reason:
         raise TrackerError("--eligibility ineligible needs an --eligibility-reason.")
     n = con.execute("UPDATE jobs SET match_score = ?, match_notes = COALESCE(?, match_notes), "
-                    "eligibility = COALESCE(?, eligibility), "
+                    "changed_since_scored = 0, eligibility = COALESCE(?, eligibility), "
                     "eligibility_reason = CASE WHEN ? IS NULL THEN eligibility_reason ELSE ? END WHERE id = ?",
                     (a.score, a.match_notes, a.eligibility, a.eligibility, a.eligibility_reason, a.job_id)).rowcount
     if not n:
@@ -100,11 +106,14 @@ def cmd_score_job(con, a):
 
 
 def cmd_decide_job(con, a):
-    job = con.execute("SELECT decision, eligibility, eligibility_reason FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
+    job = con.execute("SELECT decision, eligibility, eligibility_reason, closed_at FROM jobs WHERE id = ?",
+                      (a.job_id,)).fetchone()
     if not job:
         raise TrackerError(f"No job with id {a.job_id}.")
     if job["decision"] == "applied":
         raise TrackerError("That job already has an application; change the application status instead.")
+    if a.decision == "shortlisted" and job["closed_at"]:
+        raise TrackerError(f"That posting closed on {job['closed_at'][:10]}: its company board no longer lists it.")
     if a.decision == "shortlisted" and job["eligibility"] == "ineligible":
         raise TrackerError(f"That job is marked ineligible ({job['eligibility_reason']}), so it cannot be "
                            "shortlisted whatever its score. Change the eligibility first if that is wrong.")
@@ -125,9 +134,11 @@ def cmd_jobs(con, a):
         where.append("location_tier <= ?"); params.append(a.max_tier)
     if a.campaign:
         where.append("campaign = ?"); params.append(a.campaign)
+    if not a.include_closed:
+        where.append("closed_at IS NULL")
     sql = ("SELECT id AS job_id, company, title, location, location_tier, source, posted_date, salary, "
            "pre_score, match_score, match_notes, eligibility, eligibility_reason, decision, skip_reason, "
-           "campaign, url FROM jobs")
+           "campaign, closed_at, changed_since_scored, repost_of, url FROM jobs")
     if where:
         sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY COALESCE(match_score, pre_score) DESC, location_tier, first_seen DESC LIMIT ?"
@@ -198,6 +209,11 @@ def cmd_prepare_apply(con, a):
                         "shortlist it again first if the user wants it")
     if job["eligibility"] == "ineligible":
         problems.append(f"the job is marked ineligible ({job['eligibility_reason'] or 'no reason recorded'})")
+    if job["closed_at"]:
+        problems.append(f"the posting closed on {job['closed_at'][:10]}: its company board no longer lists it")
+    if job["changed_since_scored"]:
+        problems.append("the posting's description changed after it was scored; read it again "
+                        "(tracker.py job) and score it again first")
     if run and run["type"] == "scheduled":
         problems.append("a scheduled run never applies; applications need the user present")
     if not job["url"]:
@@ -527,6 +543,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--min-score", type=int); s.add_argument("--limit", type=int, default=50)
     s.add_argument("--unscored", action="store_true", help="only jobs Claude has not scored yet")
     s.add_argument("--max-tier", type=int, help="only jobs in location tiers up to this priority")
+    s.add_argument("--include-closed", action="store_true", help="also list postings that have closed")
 
     s = add("job", cmd_job, "full detail of one job posting, including its description")
     s.add_argument("--job-id", type=int, required=True)

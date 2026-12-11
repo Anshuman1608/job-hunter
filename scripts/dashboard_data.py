@@ -36,7 +36,7 @@ def nice(ts) -> str:
     return f"{d.day} {d:%b}"
 
 
-def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict) -> dict:
+def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict, search: dict | None = None) -> dict:
     today = db.today()
     min_match = prefs.get("min_match_score", 70)
     tiers = sorted((prefs.get("locations") or {}).get("tiers", []), key=lambda t: t["priority"])
@@ -83,7 +83,8 @@ def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict) -> di
     jobs = []
     for r in con.execute(
             "SELECT id, company, title, location, remote, url, source, posted_date, salary, match_score, pre_score, "
-            "match_notes, decision, skip_reason, first_seen, location_tier FROM jobs WHERE decision != 'applied'"):
+            "match_notes, decision, skip_reason, first_seen, location_tier, eligibility, eligibility_reason, "
+            "closed_at, repost_of, changed_since_scored FROM jobs WHERE decision != 'applied'"):
         score = r["match_score"] if r["match_score"] is not None else r["pre_score"]
         text = (r["location"] or "").lower()
         arrangement = "Hybrid" if "hybrid" in text else "Remote" if r["remote"] or "remote" in text else "On-site"
@@ -94,8 +95,11 @@ def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict) -> di
             "score": score, "evaluated": r["match_score"] is not None, "notes": r["match_notes"] or "",
             "decision": r["decision"], "skipReason": r["skip_reason"] or "", "found": day(r["first_seen"]),
             "posted": r["posted_date"] or "", "salary": r["salary"] or "",
+            "eligibility": r["eligibility"] or "eligible", "eligibilityReason": r["eligibility_reason"] or "",
+            "closed": day(r["closed_at"]) or "", "changed": bool(r["changed_since_scored"]),
+            "reposted": bool(r["repost_of"]) or "reposted" in (r["match_notes"] or ""),
         })
-    open_jobs = [j for j in jobs if j["decision"] in ("new", "shortlisted")]
+    open_jobs = [j for j in jobs if j["decision"] in ("new", "shortlisted") and not j["closed"]]
     by_pref = lambda j: (j["tier"], -(j["score"] or 0))
     ready = sorted([j for j in open_jobs if j["evaluated"] and (j["score"] or 0) >= min_match], key=by_pref)
     unread = sorted([j for j in open_jobs if not j["evaluated"]], key=by_pref)
@@ -202,6 +206,28 @@ def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict) -> di
 
     runs = [dict(r) for r in con.execute(
         "SELECT started_at, finished_at, jobs_found, jobs_applied, emails_processed FROM runs ORDER BY id DESC LIMIT 5")]
+    search = search or {}
+    titles = search.get("titles") or {}
+    labels = titles.get("labels") or {}
+    keywords = sorted((search.get("keywords") or {}).items(), key=lambda kv: (-kv[1], kv[0]))
+    sources = [dict(r) for r in con.execute(
+        "SELECT board, source, last_fetch_at, last_count, last_kept, complete, error FROM source_state ORDER BY board")]
+    partial = [s["board"] for s in sources if not s["complete"]]
+    search_profile = {
+        labels.get("strong", "Target titles"): ", ".join(titles.get("strong", [])),
+        labels.get("related", "Adjacent titles"): ", ".join(titles.get("related", [])),
+        labels.get("base", "General titles"): ", ".join(titles.get("base", [])),
+        "Titles never shown": ", ".join(titles.get("exclude", [])),
+        "Skills looked for (most important first)": ", ".join(k for k, _ in keywords[:25]),
+        "Lowest estimated score kept": search.get("min_pre_score"),
+        "Unmatched titles kept for review": "When the description fits" if search.get("review_min_weight") else "No",
+    } if titles else {}
+    source_facts = {
+        "Company boards and job boards read": len(sources),
+        "Read in full last time": len(sources) - len(partial),
+        "Read only in part or failed": ", ".join(partial[:12]) + (" and more" if len(partial) > 12 else ""),
+        "Postings marked closed": con.execute("SELECT COUNT(*) FROM jobs WHERE closed_at IS NOT NULL").fetchone()[0],
+    } if sources else {}
     last_found = con.execute("SELECT MAX(first_seen) FROM jobs").fetchone()[0]
     return {
         "meta": {
@@ -228,4 +254,6 @@ def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict) -> di
             "Blocked companies": len(prefs.get("company_blocklist", [])),
         },
         "runs": runs,
+        "searchProfile": search_profile,
+        "sources": source_facts,
     }

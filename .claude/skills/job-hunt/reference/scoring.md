@@ -26,6 +26,15 @@ Whether the user can take the job at all is recorded separately, so a strong mat
 
 Record it with the score: `--eligibility ineligible --eligibility-reason "US work authorisation required"`. An ineligible job is then skipped; the tracker refuses to shortlist it. Do not guess about work authorisation: if `answers.json` does not say, ask the user once and save the reply.
 
+## Postings that close, come back or change
+
+The search keeps the stored jobs up to date, and the tracker enforces the result:
+
+- **Closed.** A job its company board no longer lists is marked closed after two complete fetches without it. It leaves `tracker.py jobs` (add `--include-closed` to see it) and cannot be shortlisted or applied to. Do not open the old link to try anyway.
+- **Reposted.** A role posted again is noted as reposted in the job's notes, with the date of the user's earlier application if there was one. Tell the user before they apply to the same role twice.
+- **Changed since scored.** When a job you scored comes back with a different description, read it again (`tracker.py job`) and score it again; the tracker refuses to prepare an application until you do.
+- The salary numbers the search could read are in `salary_min`, `salary_max`, `salary_currency` and `salary_period`; the search adds "pay range is below your expectation" only when currency and period allow a comparison.
+
 ## Procedure
 
 1. `tracker.py jobs --decision new --unscored --limit 40` for the reading list, best pre-score first.
