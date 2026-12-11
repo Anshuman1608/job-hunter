@@ -28,7 +28,7 @@ BROWSER = "chrome"
 
 
 def profile_dir() -> Path:
-    return Path(os.environ.get("JOB_HUNTER_BROWSER_PROFILE") or db.ROOT / "browser-profile")
+    return Path(os.environ.get("JOB_HUNTER_BROWSER_PROFILE") or db.HOME / "browser-profile")
 
 
 def on_windows() -> bool:
@@ -61,7 +61,8 @@ def main() -> int:
         return 0
     # the server speaks MCP over this process's own stdin and stdout
     try:
-        return subprocess.call(cmd, cwd=str(db.ROOT))
+        db.HOME.mkdir(parents=True, exist_ok=True)
+        return subprocess.call(cmd, cwd=str(db.HOME))      # the browser may read files under this folder
     except KeyboardInterrupt:
         return 0
 

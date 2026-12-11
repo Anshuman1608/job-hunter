@@ -53,3 +53,4 @@ Sources live in `scripts/sources/`. A source is a function that returns a list o
 - One change per pull request, with tests.
 - Say what you ran and what you saw, including anything you could not test (a mail provider, an operating system).
 - Update the README or the skill's reference notes when behaviour changes.
+- The skill is written once, in `.claude/skills/job-hunt/`. After changing it, run `uv run python scripts/build_plugin.py` to regenerate the plugin's copy in `skills/job-hunt/`; never edit that copy by hand. A test fails when the two differ. `claude plugin validate .` checks the plugin files.

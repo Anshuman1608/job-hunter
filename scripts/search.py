@@ -220,7 +220,7 @@ def fetch(wanted: set[str], companies: dict, search: dict, keep_for) -> tuple[li
 
 def load_companies() -> dict:
     """The shipped company boards plus the user's own (config/companies.local.json)."""
-    companies = config._read(config.config_dir() / "companies.json")
+    companies = config._read(config.shipped_companies())
     if companies is None:
         raise config.ConfigError("Missing config/companies.json.")
     local = config._read(config.config_dir() / "companies.local.json") or {}

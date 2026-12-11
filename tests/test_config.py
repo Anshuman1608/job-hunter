@@ -217,7 +217,7 @@ def test_doctor_reports_each_check(folder, config, monkeypatch):
     code, out = run_cli("config", "doctor")
     checks = {c["check"]: c for c in out["checks"]}
     assert set(checks) == {"python", "uv", "npx", "config", "database", "browser server", "submission gate",
-                           "claude code", "mail"}
+                           "claude code", "mail", "your files"}
     assert checks["python"]["status"] == "ok" and checks["database"]["status"] == "ok"
     assert checks["config"]["status"] == "warn" and "v1 files" in checks["config"]["detail"]
     assert checks["mail"]["status"] == "warn" and "no password stored" in checks["mail"]["detail"]

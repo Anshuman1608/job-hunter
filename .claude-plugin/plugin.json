@@ -1,0 +1,18 @@
+{
+  "name": "job-hunter",
+  "description": "Run a job search from Claude Code: find jobs that match your resume, apply through a browser you can see with your approval for every submission, and keep a tracker up to date.",
+  "author": {
+    "name": "Anshuman Singh"
+  },
+  "homepage": "https://github.com/Anshuman1608/job-hunter",
+  "repository": "https://github.com/Anshuman1608/job-hunter",
+  "license": "MIT",
+  "keywords": [
+    "jobs",
+    "job-search",
+    "resume",
+    "applications",
+    "tracker"
+  ],
+  "mcpServers": "./plugin.mcp.json"
+}

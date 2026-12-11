@@ -8,8 +8,30 @@ import shutil
 import sqlite3
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DATA = Path(os.environ.get("JOB_HUNTER_DATA", ROOT / "data"))
+ROOT = Path(__file__).resolve().parent.parent                 # where the code is
+
+
+def installed_as_plugin(root: Path = ROOT) -> bool:
+    """True when the code sits in Claude Code's plugin cache (~/.claude/plugins/cache/...)."""
+    parts = [p.lower() for p in root.parts]
+    return any(a == "plugins" and b == "cache" for a, b in zip(parts, parts[1:]))
+
+
+def _home() -> Path:
+    """Where the user's own files live: data/, config/ and the browser profile.
+
+    A cloned project keeps them beside the code. An installed plugin keeps them in
+    ~/job-hunter, because its code folder is replaced on every update. JOB_HUNTER_HOME
+    names another folder in either case.
+    """
+    chosen = os.environ.get("JOB_HUNTER_HOME")
+    if chosen:
+        return Path(chosen).expanduser()
+    return Path.home() / "job-hunter" if installed_as_plugin() else ROOT
+
+
+HOME = _home()
+DATA = Path(os.environ.get("JOB_HUNTER_DATA") or HOME / "data")
 DB_PATH = DATA / "tracker.db"
 BACKUPS = DATA / "backups"
 

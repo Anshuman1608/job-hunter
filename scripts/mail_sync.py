@@ -53,6 +53,14 @@ NOISE_SENDERS = re.compile(r"^(job-?alerts?|jobs-listings|newsletters?|digest|ma
                            r"mailers?|opportunities|jobmessenger|offers?|deals)", re.I)
 
 
+def shown(path) -> str:
+    """A path as stored and reported: relative to the user's folder when it is inside it."""
+    try:
+        return str(path.relative_to(db.HOME))
+    except ValueError:
+        return str(path)
+
+
 def squash(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", (text or "").lower())
 
@@ -235,7 +243,7 @@ def main() -> int:
             slug = re.sub(r"[^a-z0-9]+", "-", (c["from_email"].split("@")[-1] + "-" + c["subject"]).lower())[:60]
             path = folder / f"{c['uid']}-{slug.strip('-')}.eml"
             path.write_bytes(raw)
-            c["saved_path"] = str(path.relative_to(db.ROOT))
+            c["saved_path"] = shown(path)
         imap.logout()
 
         pending = None
@@ -258,7 +266,7 @@ def main() -> int:
         "messages_examined": examined,
         "candidates": len(candidates),
         "more_remaining": capped,
-        "pending_file": str(pending.relative_to(db.ROOT)) if pending else None,
+        "pending_file": shown(pending) if pending else None,
         "preview": [{"uid": c["uid"], "from": f"{c['from_name']} <{c['from_email']}>", "subject": c["subject"],
                      "received_at": c["received_at"], "reason": c["reason"],
                      "companies": [m["company"] for m in c["matched_companies"]]} for c in candidates],

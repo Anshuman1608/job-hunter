@@ -1,0 +1,14 @@
+{
+  "name": "job-hunter",
+  "description": "The Job Hunter plugin for Claude Code.",
+  "owner": {
+    "name": "Anshuman Singh"
+  },
+  "plugins": [
+    {
+      "name": "job-hunter",
+      "source": "./",
+      "description": "Find jobs that match your resume, apply with your approval for every submission, and track every application."
+    }
+  ]
+}

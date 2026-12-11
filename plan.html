@@ -65,7 +65,7 @@
 <header>
   <h1>Job Hunter v2 - Implementation Plan</h1>
   <p>Making the skill work for anyone who hands it a resume, and adding the features v1 left out. Plan dated 11 December 2026. What existed before this plan is described in the <a href="docs/technical.html">v1 technical documentation</a>.</p>
-  <p style="margin-top:10px"><span class="tag ok">Phase 0 done</span> <span class="tag ok">Phase 1 done</span> <span class="tag ok">Phase 2 done</span> <span class="tag ok">Phase 3 done, except a run by a second person</span> <span class="tag ok">Phase 4 done, except Workday and Adzuna</span> <span class="tag ok">Phase 5 done, on made-up data</span> <span class="tag warn">Phase 6 next</span></p>
+  <p style="margin-top:10px"><span class="tag ok">Phase 0 done</span> <span class="tag ok">Phase 1 done</span> <span class="tag ok">Phase 2 done</span> <span class="tag ok">Phase 3 done, except a run by a second person</span> <span class="tag ok">Phase 4 done, except Workday and Adzuna</span> <span class="tag ok">Phase 5 done, on made-up data</span> <span class="tag ok">Phase 6 built, marketplace install not yet tried</span></p>
 </header>
 
 <nav>
@@ -522,6 +522,8 @@ LICENSE  CONTRIBUTING.md  SECURITY.md</pre>
     <h3>Phase 6 - Plugin package</h3>
     <ul>
       <li>Package the skill, scripts and browser server; move user data to a chosen folder; document install and upgrade.</li>
+      <li><b>As built</b> (format checked against the Claude Code plugin documentation and <code>claude plugin validate</code>, version 2.1.345): the repository root is the plugin. <code>.claude-plugin/plugin.json</code> and <code>marketplace.json</code>; <code>hooks/hooks.json</code> runs the same gate, matching the plugin's tool names (<code>mcp__plugin_job-hunter_playwright__...</code>) as well as the project's; <code>plugin.mcp.json</code> starts the pinned browser from the plugin folder; <code>skills/job-hunt/</code> is generated from the project skill by <code>build_plugin.py</code> with full script paths. The user's files live in <code>~/job-hunter</code> or <code>JOB_HUNTER_HOME</code>. The cloned layout is unchanged.</li>
+      <li><b>Not yet true:</b> nobody has installed from the marketplace and run setup; the plugin files must reach the default branch first. A plugin cannot ship a permission list, so the skill's <code>allowed-tools</code> stands in for it and whether it removes the prompts is untested. Uploads need Claude Code started in the user's folder.</li>
     </ul>
     <p class="done"><b>Done when:</b> a new user installs with one command and reaches a confirmed search without cloning.</p>
   </div>

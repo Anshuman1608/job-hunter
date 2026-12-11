@@ -226,6 +226,8 @@ def commands(time: str = "09:00") -> dict:
     hour, minute = (int(x) for x in time.split(":"))
     uv = shutil.which("uv") or "uv"
     root = str(db.ROOT)
+    moved = (" This is an installed plugin: its folder changes when the plugin is updated, so after an update "
+             "remove the entry and add it again with the command printed then.") if db.installed_as_plugin() else ""
     if platform.system() == "Windows":
         action = f'\\"{uv}\\" run --directory \\"{root}\\" python scripts\\scheduled.py run'
         return {
@@ -234,7 +236,7 @@ def commands(time: str = "09:00") -> dict:
             "remove": f'schtasks /Delete /TN "{TASK_NAME}" /F',
             "see": f'schtasks /Query /TN "{TASK_NAME}"',
             "note": "Run the add command yourself in a terminal. The task runs only while you are signed in, "
-                    "and a console window shows briefly when it starts.",
+                    "and a console window shows briefly when it starts." + moved,
         }
     line = (f'{minute} {hour} * * * cd "{root}" && "{uv}" run python scripts/scheduled.py run '
             f'>> "{out_dir() / "cron.log"}" 2>&1')
@@ -245,7 +247,7 @@ def commands(time: str = "09:00") -> dict:
         "see": "crontab -l",
         "note": "Run the add command yourself in a terminal. Under cron the desktop notification and the "
                 "password store may not be reachable (no desktop session); the check still writes "
-                "data/scheduled/last.json, and /job-hunt reads it at the start of the next session.",
+                "data/scheduled/last.json, and /job-hunt reads it at the start of the next session." + moved,
     }
 
 

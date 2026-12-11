@@ -111,7 +111,16 @@ class Config:
 
 
 def config_dir() -> Path:
-    return Path(os.environ.get("JOB_HUNTER_CONFIG") or db.ROOT / "config")
+    return Path(os.environ.get("JOB_HUNTER_CONFIG") or db.HOME / "config")
+
+
+def shipped_companies() -> Path:
+    """The starter company list. Read from the user's config folder, or from the code when the
+    user's files live elsewhere (JOB_HUNTER_HOME) and they have not put their own copy there."""
+    own = config_dir() / "companies.json"
+    if own.exists() or db.HOME == db.ROOT:
+        return own
+    return PROJECT / "config" / "companies.json"
 
 
 def _read(path: Path) -> dict | None:
@@ -674,6 +683,7 @@ def doctor() -> dict:
     def add(name, status, detail=""):
         checks.append({"check": name, "status": status, "detail": detail})
 
+    plugin = db.installed_as_plugin()
     add("python", "ok" if sys.version_info >= (3, 12) else "fail", sys.version.split()[0])
     for tool, why in (("uv", "runs the scripts"), ("npx", "starts the browser server; install Node.js")):
         found = shutil.which(tool)
@@ -701,23 +711,27 @@ def doctor() -> dict:
     # the browser server and the submission gate
     try:
         import mcp_browser
-        servers = (json.loads((PROJECT / ".mcp.json").read_text(encoding="utf-8")).get("mcpServers") or {})
+        mcp_file = "plugin.mcp.json" if plugin else ".mcp.json"
+        servers = (json.loads((PROJECT / mcp_file).read_text(encoding="utf-8")).get("mcpServers") or {})
         launcher = "mcp_browser.py" in json.dumps(servers.get("playwright") or {})
         add("browser server", "ok" if launcher else "warn",
             f"{mcp_browser.PACKAGE} pinned to {mcp_browser.VERSION}" if launcher else
-            ".mcp.json does not start the browser through scripts/mcp_browser.py, so its version is not pinned")
+            f"{mcp_file} does not start the browser through scripts/mcp_browser.py, so its version is not pinned")
     except (OSError, ValueError) as e:
-        add("browser server", "fail", f".mcp.json could not be read: {e}")
+        add("browser server", "fail", f"the browser server file could not be read: {e}")
+    hook_file = PROJECT / "hooks" / "hooks.json" if plugin else PROJECT / ".claude" / "settings.json"
     try:
-        settings = json.loads((PROJECT / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        settings = json.loads(hook_file.read_text(encoding="utf-8"))
         hooks = json.dumps((settings.get("hooks") or {}).get("PreToolUse") or [])
         installed = "submit_gate.py" in hooks and (PROJECT / ".claude" / "hooks" / "submit_gate.py").exists()
         add("submission gate", "ok" if installed else "fail",
             "the hook runs before every browser action" if installed else
-            "the PreToolUse hook for submit_gate.py is missing from .claude/settings.json; "
+            f"the PreToolUse hook for submit_gate.py is missing from {hook_file.name}; "
             "do not apply to jobs until it is restored")
     except (OSError, ValueError) as e:
-        add("submission gate", "fail", f".claude/settings.json could not be read: {e}")
+        add("submission gate", "fail", f"{hook_file.name} could not be read: {e}")
+    add("your files", "ok", f"{db.HOME} ({'installed as a plugin' if plugin else 'beside the code'}"
+                            f"{'; set by JOB_HUNTER_HOME' if os.environ.get('JOB_HUNTER_HOME') else ''})")
     add("claude code", *claude_code_check())
 
     try:
