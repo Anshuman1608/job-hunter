@@ -1,0 +1,244 @@
+{
+  "_about": "Data engineering, pipelines and data platforms",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "data engineer",
+      "data engineering",
+      "analytics engineer",
+      "data platform",
+      "etl",
+      "data infrastructure",
+      "data warehouse",
+      "big data"
+    ],
+    "related": [
+      "backend",
+      "platform engineer",
+      "software engineer",
+      "database engineer",
+      "bi engineer"
+    ],
+    "base": [
+      "engineer",
+      "developer"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "designer",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "frontend",
+      "front-end",
+      "front end",
+      "ios",
+      "android",
+      "mobile",
+      "qa",
+      "test",
+      "sales engineer",
+      "solutions engineer",
+      "support engineer",
+      "network engineer",
+      "data entry"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "sql": 3,
+    "python": 3,
+    "spark": 3,
+    "airflow": 3,
+    "dbt": 3,
+    "kafka": 3,
+    "flink": 2,
+    "snowflake": 3,
+    "bigquery": 3,
+    "redshift": 3,
+    "databricks": 3,
+    "delta lake": 2,
+    "iceberg": 2,
+    "hadoop": 2,
+    "hive": 2,
+    "presto": 2,
+    "etl": 3,
+    "data modeling": 3,
+    "data warehouse": 3,
+    "data lake": 2,
+    "data quality": 2,
+    "streaming": 2,
+    "postgresql": 2,
+    "aws": 2,
+    "gcp": 2,
+    "azure": 2,
+    "docker": 2,
+    "kubernetes": 2,
+    "terraform": 2,
+    "scala": 2,
+    "java": 2,
+    "ci/cd": 2,
+    "git": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "SQL"
+    ],
+    [
+      "Python"
+    ],
+    [
+      "Spark",
+      "pyspark",
+      "apache spark"
+    ],
+    [
+      "Airflow"
+    ],
+    [
+      "dbt"
+    ],
+    [
+      "Kafka"
+    ],
+    [
+      "Flink"
+    ],
+    [
+      "Snowflake"
+    ],
+    [
+      "BigQuery"
+    ],
+    [
+      "Redshift"
+    ],
+    [
+      "Databricks"
+    ],
+    [
+      "Delta Lake"
+    ],
+    [
+      "Iceberg"
+    ],
+    [
+      "Hadoop"
+    ],
+    [
+      "Hive"
+    ],
+    [
+      "Presto",
+      "trino"
+    ],
+    [
+      "ETL",
+      "elt"
+    ],
+    [
+      "Data modeling",
+      "data modelling",
+      "dimensional modeling"
+    ],
+    [
+      "Data warehouse",
+      "data warehousing"
+    ],
+    [
+      "Data lake",
+      "lakehouse"
+    ],
+    [
+      "Data quality"
+    ],
+    [
+      "Streaming"
+    ],
+    [
+      "PostgreSQL",
+      "postgres"
+    ],
+    [
+      "AWS",
+      "glue",
+      "emr"
+    ],
+    [
+      "GCP",
+      "google cloud"
+    ],
+    [
+      "Azure",
+      "data factory"
+    ],
+    [
+      "Docker"
+    ],
+    [
+      "Kubernetes",
+      "k8s"
+    ],
+    [
+      "Terraform"
+    ],
+    [
+      "Scala"
+    ],
+    [
+      "Java"
+    ],
+    [
+      "CI/CD"
+    ],
+    [
+      "Git"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "data-engineering",
+      "data",
+      "sql"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

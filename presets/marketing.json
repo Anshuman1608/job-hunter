@@ -1,0 +1,264 @@
+{
+  "_about": "Digital, growth, content and product marketing",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "marketing",
+      "growth",
+      "seo",
+      "content",
+      "demand generation",
+      "demand gen",
+      "brand",
+      "social media",
+      "performance marketing",
+      "lifecycle",
+      "crm",
+      "communications",
+      "copywriter",
+      "email marketing"
+    ],
+    "related": [
+      "community",
+      "partnerships",
+      "public relations",
+      "pr",
+      "editor",
+      "campaign",
+      "go-to-market"
+    ],
+    "base": [
+      "marketer",
+      "strategist",
+      "specialist",
+      "manager"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "engineer",
+      "developer",
+      "designer",
+      "data scientist",
+      "qa",
+      "analyst intern",
+      "product manager",
+      "director",
+      "vp",
+      "vice president",
+      "head of",
+      "chief",
+      "intern",
+      "content moderator",
+      "sales manager"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "seo": 3,
+    "sem": 3,
+    "paid social": 3,
+    "content marketing": 3,
+    "copywriting": 3,
+    "email marketing": 3,
+    "marketing automation": 3,
+    "crm": 2,
+    "google analytics": 3,
+    "a/b testing": 2,
+    "social media": 3,
+    "demand generation": 3,
+    "product marketing": 3,
+    "go-to-market": 3,
+    "brand": 2,
+    "campaign management": 3,
+    "lifecycle marketing": 2,
+    "growth marketing": 2,
+    "influencer marketing": 2,
+    "affiliate marketing": 2,
+    "events": 2,
+    "public relations": 2,
+    "community": 2,
+    "b2b": 2,
+    "b2c": 2,
+    "saas": 2,
+    "budget management": 2,
+    "market research": 2,
+    "analytics": 2,
+    "sql": 2,
+    "excel": 2,
+    "figma": 2,
+    "wordpress": 2,
+    "video": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "SEO",
+      "search engine optimization"
+    ],
+    [
+      "SEM",
+      "google ads",
+      "ppc",
+      "paid search"
+    ],
+    [
+      "Paid social",
+      "meta ads",
+      "facebook ads",
+      "linkedin ads"
+    ],
+    [
+      "Content marketing",
+      "content strategy"
+    ],
+    [
+      "Copywriting"
+    ],
+    [
+      "Email marketing",
+      "mailchimp",
+      "klaviyo"
+    ],
+    [
+      "Marketing automation",
+      "hubspot",
+      "marketo"
+    ],
+    [
+      "CRM",
+      "salesforce"
+    ],
+    [
+      "Google Analytics",
+      "ga4"
+    ],
+    [
+      "A/B testing",
+      "conversion rate optimization",
+      "cro"
+    ],
+    [
+      "Social media"
+    ],
+    [
+      "Demand generation",
+      "lead generation"
+    ],
+    [
+      "Product marketing",
+      "positioning",
+      "messaging"
+    ],
+    [
+      "Go-to-market",
+      "gtm",
+      "launch"
+    ],
+    [
+      "Brand",
+      "branding"
+    ],
+    [
+      "Campaign management",
+      "campaigns"
+    ],
+    [
+      "Lifecycle marketing",
+      "retention"
+    ],
+    [
+      "Growth marketing"
+    ],
+    [
+      "Influencer marketing"
+    ],
+    [
+      "Affiliate marketing"
+    ],
+    [
+      "Events",
+      "webinars"
+    ],
+    [
+      "Public relations"
+    ],
+    [
+      "Community"
+    ],
+    [
+      "B2B"
+    ],
+    [
+      "B2C"
+    ],
+    [
+      "SaaS"
+    ],
+    [
+      "Budget management"
+    ],
+    [
+      "Market research"
+    ],
+    [
+      "Analytics"
+    ],
+    [
+      "SQL"
+    ],
+    [
+      "Excel"
+    ],
+    [
+      "Figma"
+    ],
+    [
+      "WordPress",
+      "webflow"
+    ],
+    [
+      "Video"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "marketing",
+      "seo",
+      "copywriting"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

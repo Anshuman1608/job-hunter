@@ -105,7 +105,7 @@ def test_the_test_personas_are_valid(data_dir, monkeypatch, config):
     for name in ("java_germany", "pm_us"):
         monkeypatch.setenv("JOB_HUNTER_CONFIG", str(helpers.FIXTURES / "personas" / name))
         result = config.validate()
-        assert result == {"ok": True, "version": 2, "errors": [], "warnings": []}, name
+        assert result == {"ok": True, "version": 2, "evidence": "skipped: data/resume.txt not found; read the resume with scripts/resume.py", "errors": [], "warnings": []}, name
 
 
 def test_validation_names_every_problem(data_dir, tmp_path, monkeypatch, config):
@@ -162,7 +162,7 @@ def test_the_shipped_examples_are_valid(data_dir, tmp_path, config):
     for name in ("preferences", "profile", "answers"):
         shutil.copy(examples / f"{name}.example.json", folder / f"{name}.json")
     shutil.copy(examples / "searches" / "default.example.json", folder / "searches" / "default.json")
-    assert config.validate() == {"ok": True, "version": 2, "errors": [], "warnings": []}
+    assert config.validate() == {"ok": True, "version": 2, "evidence": "skipped: data/resume.txt not found; read the resume with scripts/resume.py", "errors": [], "warnings": []}
 
 
 def test_the_legacy_preset_is_a_valid_search_profile(config):

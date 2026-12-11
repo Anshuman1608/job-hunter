@@ -1,0 +1,20 @@
+{
+  "config_version": 2,
+  "name": "Amara Nwosu",
+  "email": "amara.nwosu@example.com",
+  "phone": "416-555-0188",
+  "location": "Toronto, Ontario, Canada",
+  "headline": "Registered Nurse, emergency and medical-surgical",
+  "experience_years": 3,
+  "current_company": "Lakeshore General Hospital",
+  "current_title": "Registered Nurse",
+  "summary": "Registered Nurse with 3 years of acute care experience in medical-surgical and emergency settings.",
+  "skills": ["Triage", "IV therapy", "Wound care", "Medication administration", "Patient education", "Epic", "Telemetry", "Sepsis screening"],
+  "highlights": ["Triage and care for up to 30 patients a shift in a 42-bed emergency department"],
+  "experience": [
+    {"company": "Lakeshore General Hospital", "title": "Registered Nurse", "from": "2024-01", "to": "present", "points": []},
+    {"company": "Don Valley Health Centre", "title": "Registered Nurse", "from": "2022-07", "to": "2023-12", "points": []}
+  ],
+  "education": [{"degree": "Bachelor of Science in Nursing", "institution": "Ryerson University", "year": "2022"}],
+  "certifications": ["BLS", "ACLS"]
+}

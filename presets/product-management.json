@@ -1,0 +1,240 @@
+{
+  "_about": "Product management and product ownership",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "product manager",
+      "product management",
+      "product owner",
+      "product lead",
+      "group product manager",
+      "technical product manager",
+      "growth product manager"
+    ],
+    "related": [
+      "program manager",
+      "product operations",
+      "product strategy",
+      "product analyst",
+      "chief of staff"
+    ],
+    "base": [
+      "product"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "project manager",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "engineer",
+      "developer",
+      "product designer",
+      "product marketing",
+      "production",
+      "product support",
+      "product specialist",
+      "intern",
+      "data scientist",
+      "qa",
+      "test",
+      "director",
+      "vp",
+      "vice president",
+      "head of"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "roadmap": 3,
+    "product strategy": 3,
+    "product discovery": 3,
+    "user research": 3,
+    "a/b testing": 3,
+    "analytics": 3,
+    "sql": 2,
+    "prioritization": 3,
+    "stakeholder management": 3,
+    "agile": 2,
+    "jira": 2,
+    "prd": 2,
+    "user stories": 2,
+    "go-to-market": 3,
+    "okrs": 2,
+    "kpis": 2,
+    "b2b": 2,
+    "b2c": 2,
+    "saas": 3,
+    "pricing": 2,
+    "growth": 2,
+    "retention": 2,
+    "onboarding": 2,
+    "apis": 2,
+    "platform": 2,
+    "mobile": 2,
+    "payments": 2,
+    "machine learning": 2,
+    "figma": 2,
+    "amplitude": 2,
+    "cross-functional": 3,
+    "market research": 2,
+    "competitive analysis": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "Roadmap",
+      "roadmapping",
+      "product roadmap"
+    ],
+    [
+      "Product strategy"
+    ],
+    [
+      "Product discovery",
+      "discovery"
+    ],
+    [
+      "User research",
+      "customer interviews"
+    ],
+    [
+      "A/B testing",
+      "experimentation"
+    ],
+    [
+      "Analytics",
+      "product analytics"
+    ],
+    [
+      "SQL"
+    ],
+    [
+      "Prioritization",
+      "prioritisation"
+    ],
+    [
+      "Stakeholder management"
+    ],
+    [
+      "Agile",
+      "scrum"
+    ],
+    [
+      "Jira"
+    ],
+    [
+      "PRD",
+      "product requirements"
+    ],
+    [
+      "User stories"
+    ],
+    [
+      "Go-to-market",
+      "gtm",
+      "launch"
+    ],
+    [
+      "OKRs",
+      "okr"
+    ],
+    [
+      "KPIs",
+      "kpi",
+      "metrics"
+    ],
+    [
+      "B2B"
+    ],
+    [
+      "B2C"
+    ],
+    [
+      "SaaS"
+    ],
+    [
+      "Pricing"
+    ],
+    [
+      "Growth"
+    ],
+    [
+      "Retention"
+    ],
+    [
+      "Onboarding"
+    ],
+    [
+      "APIs",
+      "api"
+    ],
+    [
+      "Platform"
+    ],
+    [
+      "Mobile"
+    ],
+    [
+      "Payments"
+    ],
+    [
+      "Machine learning",
+      "ai"
+    ],
+    [
+      "Figma"
+    ],
+    [
+      "Amplitude",
+      "mixpanel"
+    ],
+    [
+      "Cross-functional"
+    ],
+    [
+      "Market research"
+    ],
+    [
+      "Competitive analysis"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "product",
+      "product-manager"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

@@ -1,0 +1,261 @@
+{
+  "_about": "Machine learning, applied AI and LLM engineering",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "machine learning",
+      "ml",
+      "ai",
+      "applied ai",
+      "llm",
+      "generative",
+      "genai",
+      "gen ai",
+      "nlp",
+      "computer vision",
+      "deep learning",
+      "mlops",
+      "applied scientist",
+      "research engineer"
+    ],
+    "related": [
+      "data scientist",
+      "research scientist",
+      "platform engineer",
+      "backend",
+      "software engineer"
+    ],
+    "base": [
+      "engineer",
+      "developer",
+      "scientist"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "designer",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "frontend",
+      "front-end",
+      "front end",
+      "ios",
+      "android",
+      "mobile",
+      "qa",
+      "test",
+      "sales engineer",
+      "support engineer",
+      "network engineer",
+      "data analyst",
+      "trainer",
+      "annotator",
+      "rater"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "python": 3,
+    "pytorch": 3,
+    "tensorflow": 3,
+    "scikit-learn": 2,
+    "keras": 2,
+    "hugging face": 2,
+    "llm": 3,
+    "rag": 3,
+    "langchain": 2,
+    "llamaindex": 2,
+    "prompt engineering": 2,
+    "fine-tuning": 2,
+    "vector database": 2,
+    "embeddings": 2,
+    "nlp": 3,
+    "computer vision": 2,
+    "deep learning": 3,
+    "machine learning": 3,
+    "mlops": 2,
+    "mlflow": 2,
+    "kubeflow": 2,
+    "model serving": 2,
+    "evaluation": 2,
+    "pandas": 2,
+    "numpy": 2,
+    "spark": 2,
+    "sql": 2,
+    "docker": 2,
+    "kubernetes": 2,
+    "aws": 2,
+    "gcp": 2,
+    "azure": 2,
+    "agents": 2,
+    "statistics": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "Python"
+    ],
+    [
+      "PyTorch"
+    ],
+    [
+      "TensorFlow"
+    ],
+    [
+      "scikit-learn",
+      "sklearn"
+    ],
+    [
+      "Keras"
+    ],
+    [
+      "Hugging Face",
+      "transformers"
+    ],
+    [
+      "LLM",
+      "llms",
+      "large language model"
+    ],
+    [
+      "RAG",
+      "retrieval augmented generation"
+    ],
+    [
+      "LangChain"
+    ],
+    [
+      "LlamaIndex"
+    ],
+    [
+      "Prompt engineering"
+    ],
+    [
+      "Fine-tuning",
+      "fine tuning"
+    ],
+    [
+      "Vector database",
+      "pinecone",
+      "faiss",
+      "weaviate",
+      "pgvector"
+    ],
+    [
+      "Embeddings"
+    ],
+    [
+      "NLP",
+      "natural language processing"
+    ],
+    [
+      "Computer vision"
+    ],
+    [
+      "Deep learning"
+    ],
+    [
+      "Machine learning"
+    ],
+    [
+      "MLOps"
+    ],
+    [
+      "MLflow"
+    ],
+    [
+      "Kubeflow"
+    ],
+    [
+      "Model serving",
+      "model deployment"
+    ],
+    [
+      "Evaluation",
+      "evals"
+    ],
+    [
+      "Pandas"
+    ],
+    [
+      "NumPy"
+    ],
+    [
+      "Spark",
+      "pyspark"
+    ],
+    [
+      "SQL"
+    ],
+    [
+      "Docker"
+    ],
+    [
+      "Kubernetes",
+      "k8s"
+    ],
+    [
+      "AWS",
+      "sagemaker"
+    ],
+    [
+      "GCP",
+      "vertex ai"
+    ],
+    [
+      "Azure"
+    ],
+    [
+      "Agents",
+      "agentic"
+    ],
+    [
+      "Statistics"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "machine-learning",
+      "ai",
+      "python"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

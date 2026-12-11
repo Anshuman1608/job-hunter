@@ -1,0 +1,209 @@
+{
+  "_about": "iOS, Android and cross-platform mobile app engineering",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "mobile",
+      "ios",
+      "android",
+      "react native",
+      "flutter",
+      "swift",
+      "kotlin"
+    ],
+    "related": [
+      "software engineer",
+      "software developer",
+      "app developer",
+      "application developer"
+    ],
+    "base": [
+      "engineer",
+      "developer",
+      "programmer"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "designer",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "backend",
+      "back-end",
+      "back end",
+      "data engineer",
+      "data scientist",
+      "machine learning",
+      "devops",
+      "site reliability",
+      "sre",
+      "security",
+      "qa",
+      "test",
+      "sales engineer",
+      "solutions engineer",
+      "support engineer",
+      "network engineer"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "swift": 3,
+    "swiftui": 3,
+    "uikit": 2,
+    "objective-c": 2,
+    "xcode": 2,
+    "kotlin": 3,
+    "java": 2,
+    "jetpack compose": 3,
+    "android sdk": 2,
+    "react native": 3,
+    "flutter": 3,
+    "dart": 2,
+    "typescript": 2,
+    "rest": 2,
+    "graphql": 2,
+    "firebase": 2,
+    "sqlite": 2,
+    "core data": 2,
+    "room": 2,
+    "push notifications": 2,
+    "app store": 2,
+    "google play": 2,
+    "ci/cd": 2,
+    "unit testing": 2,
+    "git": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "Swift"
+    ],
+    [
+      "SwiftUI"
+    ],
+    [
+      "UIKit"
+    ],
+    [
+      "Objective-C",
+      "objc"
+    ],
+    [
+      "Xcode"
+    ],
+    [
+      "Kotlin"
+    ],
+    [
+      "Java"
+    ],
+    [
+      "Jetpack Compose",
+      "compose"
+    ],
+    [
+      "Android SDK",
+      "android studio"
+    ],
+    [
+      "React Native"
+    ],
+    [
+      "Flutter"
+    ],
+    [
+      "Dart"
+    ],
+    [
+      "TypeScript"
+    ],
+    [
+      "REST",
+      "rest api"
+    ],
+    [
+      "GraphQL"
+    ],
+    [
+      "Firebase"
+    ],
+    [
+      "SQLite"
+    ],
+    [
+      "Core Data"
+    ],
+    [
+      "Room"
+    ],
+    [
+      "Push notifications"
+    ],
+    [
+      "App Store",
+      "testflight"
+    ],
+    [
+      "Google Play",
+      "play store"
+    ],
+    [
+      "CI/CD",
+      "fastlane"
+    ],
+    [
+      "Unit testing",
+      "xctest",
+      "junit"
+    ],
+    [
+      "Git"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "mobile",
+      "ios",
+      "android"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

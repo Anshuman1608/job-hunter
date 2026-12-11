@@ -1,0 +1,232 @@
+{
+  "_about": "Frontend and web user-interface engineering",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "frontend",
+      "front-end",
+      "front end",
+      "ui engineer",
+      "web developer",
+      "web engineer",
+      "react",
+      "javascript",
+      "typescript",
+      "angular",
+      "vue"
+    ],
+    "related": [
+      "software engineer",
+      "software developer",
+      "full stack",
+      "fullstack",
+      "full-stack",
+      "design engineer"
+    ],
+    "base": [
+      "engineer",
+      "developer",
+      "programmer"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "designer",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "backend",
+      "back-end",
+      "back end",
+      "data engineer",
+      "data scientist",
+      "machine learning",
+      "devops",
+      "site reliability",
+      "sre",
+      "security",
+      "qa",
+      "test",
+      "sales engineer",
+      "solutions engineer",
+      "support engineer",
+      "network engineer",
+      "ios",
+      "android"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "javascript": 3,
+    "typescript": 3,
+    "react": 3,
+    "next.js": 2,
+    "vue": 3,
+    "angular": 3,
+    "svelte": 2,
+    "html": 3,
+    "css": 3,
+    "sass": 2,
+    "tailwind": 2,
+    "redux": 2,
+    "graphql": 2,
+    "rest": 2,
+    "webpack": 2,
+    "vite": 2,
+    "jest": 2,
+    "cypress": 2,
+    "playwright": 2,
+    "storybook": 2,
+    "accessibility": 3,
+    "responsive design": 2,
+    "web performance": 2,
+    "design systems": 2,
+    "node.js": 2,
+    "figma": 2,
+    "git": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "JavaScript",
+      "js"
+    ],
+    [
+      "TypeScript"
+    ],
+    [
+      "React",
+      "react.js",
+      "reactjs"
+    ],
+    [
+      "Next.js",
+      "nextjs"
+    ],
+    [
+      "Vue",
+      "vue.js",
+      "vuejs"
+    ],
+    [
+      "Angular"
+    ],
+    [
+      "Svelte"
+    ],
+    [
+      "HTML",
+      "html5"
+    ],
+    [
+      "CSS",
+      "css3"
+    ],
+    [
+      "Sass",
+      "scss"
+    ],
+    [
+      "Tailwind",
+      "tailwindcss"
+    ],
+    [
+      "Redux"
+    ],
+    [
+      "GraphQL"
+    ],
+    [
+      "REST",
+      "rest api"
+    ],
+    [
+      "Webpack"
+    ],
+    [
+      "Vite"
+    ],
+    [
+      "Jest"
+    ],
+    [
+      "Cypress"
+    ],
+    [
+      "Playwright"
+    ],
+    [
+      "Storybook"
+    ],
+    [
+      "Accessibility",
+      "a11y",
+      "wcag"
+    ],
+    [
+      "Responsive design"
+    ],
+    [
+      "Web performance",
+      "core web vitals"
+    ],
+    [
+      "Design systems",
+      "design system"
+    ],
+    [
+      "Node.js",
+      "nodejs"
+    ],
+    [
+      "Figma"
+    ],
+    [
+      "Git"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "frontend",
+      "react",
+      "javascript"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

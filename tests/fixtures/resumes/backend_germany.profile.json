@@ -1,0 +1,27 @@
+{
+  "config_version": 2,
+  "name": "Lena Hartwig",
+  "email": "lena.hartwig@example.com",
+  "phone": "+49 30 5550 1234",
+  "location": "Berlin, Germany",
+  "links": {"github": "github.com/lena-hartwig-example"},
+  "headline": "Backend engineer, payments and logistics",
+  "experience_years": 7,
+  "current_company": "Nordlicht Payments GmbH",
+  "current_title": "Senior Backend Engineer",
+  "summary": "Backend engineer with 7 years of experience building payment and logistics services in Java and Kotlin.",
+  "skills": ["Java", "Kotlin", "Spring Boot", "PostgreSQL", "Kafka", "Kubernetes", "Docker", "AWS", "REST", "Microservices", "Terraform", "Git"],
+  "highlights": [
+    "Designed a ledger service that processes 4 million transactions a day",
+    "Cut deployment time from 45 minutes to 6 by moving 12 services to Kubernetes"
+  ],
+  "experience": [
+    {"company": "Nordlicht Payments GmbH", "title": "Senior Backend Engineer", "from": "2021-03", "to": "present",
+     "points": ["Introduced Kafka for event delivery between billing and reporting"]},
+    {"company": "Frachtwerk Logistik AG", "title": "Software Engineer", "from": "2017-09", "to": "2021-02",
+     "points": ["Built REST APIs in Kotlin for shipment tracking used by 300 carriers"]}
+  ],
+  "education": [{"degree": "B.Sc. Computer Science", "institution": "Technische Universität Berlin", "year": "2017"}],
+  "certifications": ["AWS Certified Developer - Associate"],
+  "languages": ["German", "English"]
+}

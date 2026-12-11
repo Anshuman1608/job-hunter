@@ -5,6 +5,9 @@
     uv run python scripts/config.py doctor       # check the whole installation
     uv run python scripts/config.py regions "Germany"   # the region words for a country
 
+validate also runs the evidence check: every skill, employer, job title, degree and certification
+in profile.json must appear in data/resume.txt, or be listed under confirmed_by_user.
+
 Files, all under config/ and never committed:
     preferences.json        what the user wants: locations, salary, limits, mail
     profile.json            facts from the resume; the only source for anything written on a form
@@ -20,8 +23,10 @@ from __future__ import annotations
 import argparse
 import copy
 import datetime as dt
+import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from dataclasses import dataclass, field
@@ -213,6 +218,12 @@ def load(campaign: str = "default", need: tuple[str, ...] = ("preferences", "pro
     prefs = _with_defaults(prefs, PREF_DEFAULTS)
     search = _with_defaults(search, SEARCH_DEFAULTS)
     search["titles"]["labels"] = {**TITLE_LABELS, **search["titles"]["labels"]}
+    made = search.get("generated_from") if isinstance(search.get("generated_from"), dict) else {}
+    if made.get("confirmed") is False:
+        warnings.append("This search profile was generated and not confirmed yet. Run scripts/preview.py, "
+                        "show the user what it keeps and drops, then preview.py --confirm.")
+    if resume_state(prefs, search)["changed"]:
+        warnings.append("The resume has changed since the search profile was made. Run /job-hunt profile.")
     return Config(prefs=prefs, profile=profile, search=search, answers=answers, version=version,
                   campaign=campaign, warnings=warnings)
 
@@ -220,6 +231,146 @@ def load(campaign: str = "default", need: tuple[str, ...] = ("preferences", "pro
 def load_optional(campaign: str = "default") -> Config:
     """For reports that should still work before setup: missing files become empty."""
     return load(campaign, need=())
+
+
+# ---------------------------------------------------------------- the resume behind the config
+
+def resume_meta() -> dict:
+    """What resume.py recorded when it last read the resume: source, copy, sha256."""
+    try:
+        return json.loads((db.DATA / "resume.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def file_sha256(path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def resume_state(prefs: dict, search: dict) -> dict:
+    """Whether the resume file differs from the one the search profile was generated from."""
+    meta = resume_meta()
+    made = search.get("generated_from") if isinstance(search.get("generated_from"), dict) else {}
+    built_from = made.get("resume_sha256")
+    out = {"resume": None, "read_at": meta.get("extracted_at"), "search_profile_built_from": built_from,
+           "changed": False}
+    current = None
+    for candidate in (meta.get("source"), prefs.get("resume_path"), meta.get("copy")):
+        try:
+            if candidate and Path(candidate).is_file():
+                out["resume"], current = str(candidate), file_sha256(candidate)
+                break
+        except OSError:
+            continue
+    if current is None:
+        current = meta.get("sha256")
+    if current:
+        changed_since_read = bool(meta.get("sha256")) and meta["sha256"] != current
+        out["changed"] = changed_since_read or (bool(built_from) and built_from != current)
+    return out
+
+
+def _plain(text) -> str:
+    return re.sub(r"\s+", " ", str(text or "").replace("\u00a0", " ").lower()).strip()
+
+
+def _squashed(text) -> str:
+    return re.sub(r"[^a-z0-9+#]", "", str(text or "").lower())
+
+
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _numbers(text) -> set[str]:
+    return {n.replace(",", "").rstrip(".") for n in _NUMBER.findall(str(text or ""))}
+
+
+class Evidence:
+    """Answers "does the resume say this?" for the profile's facts."""
+
+    def __init__(self, resume_text: str, confirmed=()):
+        self.text = _plain(resume_text)
+        self.squashed = _squashed(resume_text)
+        self.numbers = _numbers(resume_text)
+        self.confirmed = {_plain(c.get("item")) for c in confirmed if isinstance(c, dict)}
+
+    def has(self, item) -> bool:
+        plain = _plain(item)
+        if not plain or plain in self.confirmed:
+            return True
+        if len(_squashed(item)) <= 3:      # "Go", "R", "C": whole words only, and not the start of "C++"
+            return re.search(rf"(?<![a-z0-9]){re.escape(plain)}(?![a-z0-9+#])", self.text) is not None
+        return plain in self.text or _squashed(item) in self.squashed
+
+    def missing_numbers(self, sentence) -> list[str]:
+        if _plain(sentence) in self.confirmed:
+            return []
+        return sorted(n for n in _numbers(sentence) if n not in self.numbers and _plain(n) not in self.confirmed)
+
+
+def profile_facts(profile: dict) -> list[tuple[str, str]]:
+    """(key, value) for each fact in the profile that must be backed by the resume."""
+    facts: list[tuple[str, str]] = []
+
+    def add(key, value):
+        if isinstance(value, dict):
+            value = value.get("name") or value.get("title")
+        if isinstance(value, str) and value.strip():
+            facts.append((key, value.strip()))
+
+    skills = profile.get("skills")
+    if isinstance(skills, dict):
+        for group, items in skills.items():
+            for i, item in enumerate(items if isinstance(items, list) else [items]):
+                add(f"skills.{group}[{i}]", item)
+    elif isinstance(skills, list):
+        for i, item in enumerate(skills):
+            add(f"skills[{i}]", item)
+    add("current_company", profile.get("current_company"))
+    add("current_title", profile.get("current_title"))
+    for i, job in enumerate(profile.get("experience") or []):
+        if isinstance(job, dict):
+            add(f"experience[{i}].company", job.get("company"))
+            add(f"experience[{i}].title", job.get("title"))
+    for i, school in enumerate(profile.get("education") or []):
+        if isinstance(school, dict):
+            add(f"education[{i}].degree", school.get("degree"))
+            add(f"education[{i}].institution", school.get("institution"))
+    for i, cert in enumerate(profile.get("certifications") or []):
+        add(f"certifications[{i}]", cert)
+    return facts
+
+
+def check_evidence(profile: dict, c: "_Checker", file="profile.json") -> str:
+    """Every fact in the profile must be in the resume text or confirmed by the user."""
+    resume = db.DATA / "resume.txt"
+    if not resume.exists():
+        return "skipped: data/resume.txt not found; read the resume with scripts/resume.py"
+    confirmed = profile.get("confirmed_by_user") or []
+    if not c.expect(isinstance(confirmed, list) and all(
+            isinstance(x, dict) and isinstance(x.get("item"), str) and x["item"].strip()
+            and isinstance(x.get("date"), str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", x["date"])
+            for x in confirmed), file, "confirmed_by_user",
+            'must be a list of {"item": "...", "date": "YYYY-MM-DD"}: what the user confirmed, and when'):
+        confirmed = []
+    evidence = Evidence(resume.read_text(encoding="utf-8"), confirmed)
+    fix = "Use the resume's own wording, remove it, or ask the user and list it under confirmed_by_user."
+    for key, value in profile_facts(profile):
+        if not evidence.has(value):
+            c.error(file, key, f'"{value}" is not in the resume. {fix}')
+    sentences = [(f"highlights[{i}]", h) for i, h in enumerate(profile.get("highlights") or [])]
+    for i, job in enumerate(profile.get("experience") or []):
+        if isinstance(job, dict):
+            sentences += [(f"experience[{i}].points[{j}]", pt) for j, pt in enumerate(job.get("points") or [])]
+    for key, sentence in sentences:
+        if isinstance(sentence, str):
+            missing = evidence.missing_numbers(sentence)
+            if missing:
+                c.error(file, key, f"the number{'s' if len(missing) > 1 else ''} {', '.join(missing)} "
+                                   f"{'are' if len(missing) > 1 else 'is'} not in the resume. Quote figures "
+                                   "exactly as the resume gives them, or ask the user and list the sentence "
+                                   "under confirmed_by_user.")
+    return "checked"
 
 
 # ---------------------------------------------------------------- validation
@@ -399,9 +550,19 @@ def validate(campaign: str = "default") -> dict:
         check_profile(cfg.profile, c)
     check_search(cfg.search, c, f"searches/{campaign}.json")
     check_answers(cfg.answers, c)
+    evidence = check_evidence(cfg.profile, c)
     for w in cfg.warnings:
         c.warn("", "", w)
-    return {"ok": not c.errors, "version": cfg.version, "errors": c.errors, "warnings": c.warnings}
+    return {"ok": not c.errors, "version": cfg.version, "evidence": evidence,
+            "errors": c.errors, "warnings": c.warnings}
+
+
+def search_problems(cfg: Config) -> list[dict]:
+    """Errors that stop a search: a broken preferences file or search profile. The profile is not needed."""
+    c = _Checker()
+    check_prefs(cfg.prefs, c)
+    check_search(cfg.search, c, f"searches/{cfg.campaign}.json")
+    return c.errors
 
 
 # ---------------------------------------------------------------- migration
@@ -469,6 +630,8 @@ def doctor() -> dict:
     else:
         result = validate()
         detail = f"{len(result['errors'])} errors, {len(result['warnings'])} warnings"
+        if str(result.get("evidence", "")).startswith("skipped"):
+            detail += "; profile not checked against the resume (no data/resume.txt)"
         if result.get("version") == 1:
             detail += "; v1 files, run config.py migrate"
         add("config", "fail" if result["errors"] else "warn" if result["warnings"] else "ok", detail)

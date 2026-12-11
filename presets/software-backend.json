@@ -1,0 +1,268 @@
+{
+  "_about": "Backend, API and platform software engineering",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "backend",
+      "back-end",
+      "back end",
+      "server-side",
+      "api engineer",
+      "platform engineer",
+      "distributed systems"
+    ],
+    "related": [
+      "software engineer",
+      "software developer",
+      "full stack",
+      "fullstack",
+      "full-stack",
+      "sde",
+      "swe",
+      "member of technical staff",
+      "infrastructure engineer"
+    ],
+    "base": [
+      "engineer",
+      "developer",
+      "programmer"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "designer",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "frontend",
+      "front-end",
+      "front end",
+      "ios",
+      "android",
+      "mobile",
+      "data scientist",
+      "qa",
+      "test",
+      "sales engineer",
+      "solutions engineer",
+      "support engineer",
+      "network engineer"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "python": 3,
+    "java": 3,
+    "go": 3,
+    "node.js": 3,
+    "c#": 3,
+    "ruby": 3,
+    "rust": 3,
+    "kotlin": 2,
+    "scala": 2,
+    "php": 2,
+    "typescript": 2,
+    "sql": 3,
+    "postgresql": 3,
+    "mysql": 2,
+    "mongodb": 2,
+    "redis": 2,
+    "kafka": 2,
+    "rabbitmq": 2,
+    "elasticsearch": 2,
+    "rest": 3,
+    "graphql": 2,
+    "grpc": 2,
+    "microservices": 3,
+    "distributed systems": 3,
+    "docker": 3,
+    "kubernetes": 3,
+    "aws": 3,
+    "gcp": 2,
+    "azure": 2,
+    "terraform": 2,
+    "ci/cd": 2,
+    "spring boot": 2,
+    "django": 2,
+    "fastapi": 2,
+    "flask": 2,
+    "linux": 2,
+    "git": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "Python"
+    ],
+    [
+      "Java"
+    ],
+    [
+      "Go",
+      "golang"
+    ],
+    [
+      "Node.js",
+      "nodejs",
+      "node"
+    ],
+    [
+      "C#",
+      ".net",
+      "dotnet"
+    ],
+    [
+      "Ruby",
+      "rails"
+    ],
+    [
+      "Rust"
+    ],
+    [
+      "Kotlin"
+    ],
+    [
+      "Scala"
+    ],
+    [
+      "PHP"
+    ],
+    [
+      "TypeScript"
+    ],
+    [
+      "SQL"
+    ],
+    [
+      "PostgreSQL",
+      "postgres"
+    ],
+    [
+      "MySQL"
+    ],
+    [
+      "MongoDB",
+      "mongo"
+    ],
+    [
+      "Redis"
+    ],
+    [
+      "Kafka"
+    ],
+    [
+      "RabbitMQ"
+    ],
+    [
+      "Elasticsearch"
+    ],
+    [
+      "REST",
+      "rest api",
+      "restful"
+    ],
+    [
+      "GraphQL"
+    ],
+    [
+      "gRPC"
+    ],
+    [
+      "Microservices",
+      "microservice"
+    ],
+    [
+      "Distributed systems"
+    ],
+    [
+      "Docker"
+    ],
+    [
+      "Kubernetes",
+      "k8s"
+    ],
+    [
+      "AWS",
+      "amazon web services"
+    ],
+    [
+      "GCP",
+      "google cloud"
+    ],
+    [
+      "Azure"
+    ],
+    [
+      "Terraform"
+    ],
+    [
+      "CI/CD",
+      "ci cd",
+      "continuous integration"
+    ],
+    [
+      "Spring Boot",
+      "spring"
+    ],
+    [
+      "Django"
+    ],
+    [
+      "FastAPI"
+    ],
+    [
+      "Flask"
+    ],
+    [
+      "Linux"
+    ],
+    [
+      "Git"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "backend",
+      "python",
+      "java",
+      "golang"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

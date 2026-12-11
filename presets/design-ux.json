@@ -1,0 +1,240 @@
+{
+  "_about": "Product, UX and UI design, and user research",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "product designer",
+      "ux designer",
+      "ui designer",
+      "ux/ui",
+      "ui/ux",
+      "interaction designer",
+      "user experience",
+      "ux researcher",
+      "user researcher",
+      "design systems",
+      "visual designer",
+      "content designer"
+    ],
+    "related": [
+      "designer",
+      "design lead",
+      "ux writer",
+      "service designer",
+      "brand designer",
+      "design engineer"
+    ],
+    "base": [
+      "design",
+      "ux",
+      "researcher"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "engineer",
+      "developer",
+      "instructional designer",
+      "interior",
+      "fashion",
+      "architect",
+      "graphic design intern",
+      "data scientist",
+      "qa",
+      "test",
+      "game designer",
+      "curriculum",
+      "learning designer",
+      "industrial designer"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "figma": 3,
+    "sketch": 2,
+    "adobe xd": 2,
+    "photoshop": 2,
+    "illustrator": 2,
+    "prototyping": 3,
+    "wireframing": 3,
+    "user research": 3,
+    "interaction design": 3,
+    "visual design": 3,
+    "design systems": 3,
+    "information architecture": 2,
+    "user flows": 2,
+    "accessibility": 3,
+    "responsive design": 2,
+    "mobile design": 2,
+    "design thinking": 2,
+    "typography": 2,
+    "motion design": 2,
+    "html": 2,
+    "css": 2,
+    "usability": 2,
+    "ux writing": 2,
+    "workshops": 2,
+    "a/b testing": 2,
+    "analytics": 2,
+    "stakeholder management": 2,
+    "portfolio": 2,
+    "b2b": 2,
+    "saas": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "Figma"
+    ],
+    [
+      "Sketch"
+    ],
+    [
+      "Adobe XD"
+    ],
+    [
+      "Photoshop"
+    ],
+    [
+      "Illustrator"
+    ],
+    [
+      "Prototyping",
+      "prototype",
+      "prototypes"
+    ],
+    [
+      "Wireframing",
+      "wireframes"
+    ],
+    [
+      "User research",
+      "usability testing",
+      "user interviews"
+    ],
+    [
+      "Interaction design"
+    ],
+    [
+      "Visual design"
+    ],
+    [
+      "Design systems",
+      "design system"
+    ],
+    [
+      "Information architecture"
+    ],
+    [
+      "User flows",
+      "journey mapping",
+      "user journeys"
+    ],
+    [
+      "Accessibility",
+      "wcag",
+      "a11y"
+    ],
+    [
+      "Responsive design"
+    ],
+    [
+      "Mobile design",
+      "ios",
+      "android"
+    ],
+    [
+      "Design thinking"
+    ],
+    [
+      "Typography"
+    ],
+    [
+      "Motion design",
+      "animation",
+      "after effects"
+    ],
+    [
+      "HTML"
+    ],
+    [
+      "CSS"
+    ],
+    [
+      "Usability"
+    ],
+    [
+      "UX writing",
+      "content design"
+    ],
+    [
+      "Workshops",
+      "facilitation"
+    ],
+    [
+      "A/B testing"
+    ],
+    [
+      "Analytics"
+    ],
+    [
+      "Stakeholder management"
+    ],
+    [
+      "Portfolio"
+    ],
+    [
+      "B2B"
+    ],
+    [
+      "SaaS"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "design",
+      "ux",
+      "ui"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

@@ -1,0 +1,23 @@
+{
+  "config_version": 2,
+  "name": "Marcus Odell",
+  "email": "marcus.odell@example.com",
+  "phone": "512-555-0142",
+  "location": "Austin, Texas, United States",
+  "headline": "B2B SaaS marketing manager",
+  "experience_years": 5,
+  "current_company": "Brightloom Software",
+  "current_title": "Marketing Manager",
+  "summary": "Marketing manager with 5 years of experience in demand generation and content for B2B SaaS companies.",
+  "skills": ["SEO", "Google Ads", "HubSpot", "Salesforce", "Google Analytics", "Content marketing", "Copywriting", "Email marketing", "Demand generation", "Webinars", "WordPress", "A/B testing"],
+  "highlights": [
+    "Produce 1,800 qualified leads a quarter from paid search, paid social and email",
+    "Raised sales acceptance of leads from 38% to 61%"
+  ],
+  "experience": [
+    {"company": "Brightloom Software", "title": "Marketing Manager", "from": "2022-06", "to": "present", "points": []},
+    {"company": "Quillpost Inc.", "title": "Content Marketing Specialist", "from": "2019-08", "to": "2022-05", "points": []}
+  ],
+  "education": [{"degree": "B.A. Communications", "institution": "University of Texas at Austin", "year": "2019"}],
+  "certifications": ["HubSpot Inbound Marketing"]
+}

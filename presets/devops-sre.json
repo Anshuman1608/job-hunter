@@ -1,0 +1,256 @@
+{
+  "_about": "DevOps, site reliability, cloud and infrastructure engineering",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "devops",
+      "site reliability",
+      "sre",
+      "platform engineer",
+      "infrastructure",
+      "cloud engineer",
+      "reliability",
+      "systems engineer",
+      "devsecops",
+      "kubernetes"
+    ],
+    "related": [
+      "backend",
+      "production engineer",
+      "build engineer",
+      "release engineer",
+      "software engineer",
+      "systems administrator",
+      "linux"
+    ],
+    "base": [
+      "engineer",
+      "administrator"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "finance",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "designer",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "frontend",
+      "front-end",
+      "front end",
+      "ios",
+      "android",
+      "mobile",
+      "data scientist",
+      "qa",
+      "test",
+      "sales engineer",
+      "solutions engineer",
+      "support engineer",
+      "desktop support",
+      "help desk"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "kubernetes": 3,
+    "docker": 3,
+    "terraform": 3,
+    "ansible": 2,
+    "helm": 2,
+    "aws": 3,
+    "gcp": 3,
+    "azure": 3,
+    "linux": 3,
+    "bash": 2,
+    "python": 3,
+    "go": 2,
+    "ci/cd": 3,
+    "jenkins": 2,
+    "github actions": 2,
+    "gitlab ci": 2,
+    "argocd": 2,
+    "prometheus": 3,
+    "grafana": 3,
+    "datadog": 2,
+    "elk": 2,
+    "opentelemetry": 2,
+    "observability": 3,
+    "incident response": 3,
+    "slo": 2,
+    "networking": 2,
+    "load balancing": 2,
+    "infrastructure as code": 3,
+    "security": 2,
+    "postgresql": 2,
+    "kafka": 2,
+    "nginx": 2,
+    "service mesh": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "Kubernetes",
+      "k8s"
+    ],
+    [
+      "Docker"
+    ],
+    [
+      "Terraform"
+    ],
+    [
+      "Ansible"
+    ],
+    [
+      "Helm"
+    ],
+    [
+      "AWS",
+      "amazon web services"
+    ],
+    [
+      "GCP",
+      "google cloud"
+    ],
+    [
+      "Azure"
+    ],
+    [
+      "Linux"
+    ],
+    [
+      "Bash",
+      "shell scripting"
+    ],
+    [
+      "Python"
+    ],
+    [
+      "Go",
+      "golang"
+    ],
+    [
+      "CI/CD",
+      "continuous integration",
+      "continuous delivery"
+    ],
+    [
+      "Jenkins"
+    ],
+    [
+      "GitHub Actions"
+    ],
+    [
+      "GitLab CI"
+    ],
+    [
+      "ArgoCD",
+      "argo cd",
+      "gitops"
+    ],
+    [
+      "Prometheus"
+    ],
+    [
+      "Grafana"
+    ],
+    [
+      "Datadog"
+    ],
+    [
+      "ELK",
+      "elasticsearch",
+      "kibana"
+    ],
+    [
+      "OpenTelemetry"
+    ],
+    [
+      "Observability",
+      "monitoring"
+    ],
+    [
+      "Incident response",
+      "on-call",
+      "oncall"
+    ],
+    [
+      "SLO",
+      "slos",
+      "sli"
+    ],
+    [
+      "Networking",
+      "tcp/ip",
+      "dns"
+    ],
+    [
+      "Load balancing"
+    ],
+    [
+      "Infrastructure as code",
+      "iac"
+    ],
+    [
+      "Security"
+    ],
+    [
+      "PostgreSQL",
+      "postgres"
+    ],
+    [
+      "Kafka"
+    ],
+    [
+      "Nginx"
+    ],
+    [
+      "Service mesh",
+      "istio"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "devops",
+      "sysadmin",
+      "cloud"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

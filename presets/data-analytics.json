@@ -1,0 +1,225 @@
+{
+  "_about": "Data analysis, business intelligence and data science",
+  "_note": "A starting point for a search profile. /job-hunt setup copies it, keeps the skills your resume mentions, adds your own, and shows what it keeps and drops before anything is saved. Search terms, not claims about anyone.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "data analyst",
+      "business analyst",
+      "analytics",
+      "business intelligence",
+      "bi analyst",
+      "bi developer",
+      "data scientist",
+      "product analyst",
+      "insights",
+      "reporting analyst"
+    ],
+    "related": [
+      "analytics engineer",
+      "quantitative analyst",
+      "operations analyst",
+      "statistician",
+      "research analyst"
+    ],
+    "base": [
+      "analyst",
+      "scientist"
+    ],
+    "exclude": [
+      "sales",
+      "account executive",
+      "account manager",
+      "business development",
+      "recruiter",
+      "recruiting",
+      "talent acquisition",
+      "marketing",
+      "legal",
+      "counsel",
+      "paralegal",
+      "accountant",
+      "accounting",
+      "payroll",
+      "human resources",
+      "hr",
+      "customer support",
+      "customer success",
+      "support",
+      "office manager",
+      "executive assistant",
+      "designer",
+      "product manager",
+      "program manager",
+      "project manager",
+      "manager",
+      "head",
+      "director",
+      "hardware",
+      "mechanical",
+      "electrical",
+      "civil",
+      "firmware",
+      "embedded",
+      "engineer",
+      "developer",
+      "security analyst",
+      "soc analyst",
+      "financial analyst",
+      "credit analyst",
+      "data entry",
+      "qa",
+      "test",
+      "systems analyst"
+    ]
+  },
+  "seniority": {
+    "target": [],
+    "stretch": [],
+    "below": []
+  },
+  "keywords": {
+    "sql": 3,
+    "excel": 3,
+    "python": 3,
+    "r": 2,
+    "tableau": 3,
+    "power bi": 3,
+    "looker": 3,
+    "metabase": 2,
+    "google analytics": 2,
+    "dbt": 2,
+    "pandas": 2,
+    "numpy": 2,
+    "statistics": 3,
+    "a/b testing": 3,
+    "hypothesis testing": 2,
+    "regression": 2,
+    "forecasting": 2,
+    "machine learning": 2,
+    "data visualization": 3,
+    "data modeling": 2,
+    "snowflake": 2,
+    "bigquery": 2,
+    "redshift": 2,
+    "etl": 2,
+    "stakeholder management": 2,
+    "storytelling": 2,
+    "kpis": 2,
+    "product analytics": 2,
+    "jupyter": 2
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [
+    [
+      "SQL"
+    ],
+    [
+      "Excel",
+      "spreadsheets"
+    ],
+    [
+      "Python"
+    ],
+    [
+      "R"
+    ],
+    [
+      "Tableau"
+    ],
+    [
+      "Power BI",
+      "powerbi"
+    ],
+    [
+      "Looker"
+    ],
+    [
+      "Metabase"
+    ],
+    [
+      "Google Analytics",
+      "ga4"
+    ],
+    [
+      "dbt"
+    ],
+    [
+      "Pandas"
+    ],
+    [
+      "NumPy"
+    ],
+    [
+      "Statistics",
+      "statistical analysis"
+    ],
+    [
+      "A/B testing",
+      "experimentation",
+      "ab testing"
+    ],
+    [
+      "Hypothesis testing"
+    ],
+    [
+      "Regression"
+    ],
+    [
+      "Forecasting"
+    ],
+    [
+      "Machine learning"
+    ],
+    [
+      "Data visualization",
+      "data visualisation",
+      "dashboards"
+    ],
+    [
+      "Data modeling",
+      "data modelling"
+    ],
+    [
+      "Snowflake"
+    ],
+    [
+      "BigQuery"
+    ],
+    [
+      "Redshift"
+    ],
+    [
+      "ETL"
+    ],
+    [
+      "Stakeholder management"
+    ],
+    [
+      "Storytelling"
+    ],
+    [
+      "KPIs",
+      "kpi",
+      "metrics"
+    ],
+    [
+      "Product analytics",
+      "amplitude",
+      "mixpanel"
+    ],
+    [
+      "Jupyter"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "data-science",
+      "analyst",
+      "sql"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

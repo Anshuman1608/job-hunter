@@ -1,0 +1,38 @@
+{
+  "_note": "Seniority words by years of experience, used when a search profile is first generated. A starting point: the user's own search profile is what the search reads. 'exclude' holds levels far from the band, added to the title exclude list.",
+  "strip": ["senior", "sr", "junior", "jr", "lead", "staff", "principal", "associate", "graduate", "entry level", "trainee", "intern", "i", "ii", "iii", "iv", "1", "2", "3", "4"],
+  "bands": [
+    {
+      "name": "entry",
+      "under_years": 2,
+      "target": ["junior", "jr", "associate", "graduate", "entry level", "trainee"],
+      "stretch": ["senior", "sr"],
+      "below": ["intern", "internship"],
+      "exclude": ["staff", "principal", "director", "vp", "vice president", "head of", "chief", "distinguished", "fellow"]
+    },
+    {
+      "name": "mid",
+      "under_years": 5,
+      "target": ["ii", "mid", "mid-level"],
+      "stretch": ["senior", "sr", "lead"],
+      "below": ["junior", "jr", "associate", "graduate", "entry level"],
+      "exclude": ["intern", "internship", "trainee", "apprentice", "principal", "director", "vp", "vice president", "head of", "chief", "distinguished", "fellow"]
+    },
+    {
+      "name": "senior",
+      "under_years": 9,
+      "target": ["senior", "sr", "iii"],
+      "stretch": ["staff", "lead", "principal"],
+      "below": ["junior", "jr", "associate", "graduate", "entry level"],
+      "exclude": ["intern", "internship", "trainee", "apprentice", "director", "vp", "vice president", "head of", "chief", "distinguished", "fellow"]
+    },
+    {
+      "name": "lead",
+      "under_years": null,
+      "target": ["staff", "lead", "principal", "senior", "sr"],
+      "stretch": ["director", "head of", "distinguished"],
+      "below": ["junior", "jr", "associate", "graduate", "entry level", "mid"],
+      "exclude": ["intern", "internship", "trainee", "apprentice", "vp", "vice president", "chief", "fellow"]
+    }
+  ]
+}

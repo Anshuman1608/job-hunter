@@ -91,10 +91,13 @@ Approve the `playwright` server when Claude Code asks. It only offers servers fr
 Claude walks you through the rest:
 
 1. Creates the tracker database.
-2. Builds `config/profile.json` from your resume PDF, recording only what the resume says.
-3. Asks for your preferences (locations in priority order, minimum match score, companies to skip) and form answers (notice period, expected pay, relocation).
-4. Copies your resume into `data/documents/` so the browser can upload it.
-5. Opens the job sites you use so you can log in yourself. Claude never sees or types a password.
+2. Reads your resume (PDF, DOCX, text or Markdown) and builds `config/profile.json` from it, recording only what the resume says. A check compares the two, so a skill or employer the resume does not mention is caught.
+3. Asks what the resume cannot say: the roles you want next, your country and cities in priority order, pay expectations, companies to skip.
+4. Builds the search from your resume and one of the starting presets in `presets/` (backend, frontend, mobile, AI, data, DevOps, security, product, design, marketing), or from your resume alone if none fits.
+5. Shows a preview: how many current postings pass, the best ones, and the ones the title filter dropped with the term that dropped each. You say what to change ("I do want data roles", "nothing in sales") until it looks right.
+6. Opens the job sites you use so you can log in yourself. Claude never sees or types a password.
+
+You do not edit any file. When your resume changes, run `/job-hunt profile`.
 
 **4. Connect Gmail (optional)**
 
@@ -123,6 +126,7 @@ Type these in Claude Code, inside this folder.
 | `/job-hunt insights` | Reply rates by source and location, and the skills good-fit jobs ask for that your resume does not mention. |
 | `/job-hunt why <company or title>` | Why a job was stored, dropped, or never shown. |
 | `/job-hunt doctor` | Checks the installation: tools, config, database, stored mail password. |
+| `/job-hunt profile` | Your resume changed: re-reads it, updates the profile and proposes changes to the search. |
 
 You can also just say what happened, with or without the command:
 
@@ -196,6 +200,9 @@ uv run python scripts/search.py                  # fetch, filter, pre-score, sto
 uv run python scripts/config.py validate         # check the config files
 uv run python scripts/config.py doctor           # check the whole installation
 uv run python scripts/config.py migrate          # convert config files from the first version
+uv run python scripts/resume.py --resume <file>  # read a resume (PDF, DOCX, TXT, MD) into data/resume.txt
+uv run python scripts/onboard.py status          # which setup step is next
+uv run python scripts/preview.py                 # what the search keeps and drops; stores nothing
 uv run python scripts/search.py --why "acme"     # what happened to postings matching a company or title
 
 # Tracker
@@ -247,7 +254,7 @@ Your data stays on your machine and out of git. These are ignored: `data/` (data
                             follow-ups, interview prep)
 .mcp.json                  Playwright browser server
 config/                    example configs and the company board list
-presets/                   ready-made search profiles
+presets/                   starting points for a search, one per field; add your own as a JSON file
 scripts/                   search, tracker, Gmail sync, insights, exports
   sources/                 one module per kind of job source
 tests/                     the test suite, recorded postings it runs on, and the demo builder
