@@ -236,7 +236,8 @@ config/                    example configs and the company board list
 scripts/                   search, tracker, Gmail sync, insights, exports
   sources/                 one module per kind of job source
 tests/                     offline Gmail test and the demo builder
-plan.html                  the original design document
+docs/technical.html        how the current version is built
+plan.html                  the plan for the next version
 ```
 
 ## Limits and status

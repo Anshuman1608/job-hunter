@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Job Hunter â€” Implementation Plan</title>
+<title>Job Hunter v2 - Implementation Plan</title>
 <style>
   :root {
     --bg: #f7f8fa; --panel: #ffffff; --text: #1c2330; --muted: #5b6676;
@@ -33,6 +33,7 @@
   h2 { margin: 0 0 12px; font-size: 21px; color: var(--accent); }
   h3 { margin: 22px 0 8px; font-size: 16px; }
   p { margin: 8px 0; }
+  a { color: var(--accent); }
   ul, ol { margin: 8px 0; padding-left: 22px; }
   li { margin: 4px 0; }
   table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; }
@@ -62,414 +63,501 @@
 <div class="wrap">
 
 <header>
-  <h1>Job Hunter â€” Implementation Plan</h1>
-  <p>A Claude Code skill that finds jobs matching your resume, applies to them, tracks every application month by month, and reads Gmail for HR replies. Plan dated 10 December 2026. Nothing in this plan has been built yet.</p>
+  <h1>Job Hunter v2 - Implementation Plan</h1>
+  <p>Making the skill work for anyone who hands it a resume, and adding the features v1 left out. Plan dated 11 December 2026. Nothing in this plan has been built yet. What exists today is described in the <a href="docs/technical.html">v1 technical documentation</a>.</p>
 </header>
 
 <nav>
-  <a href="#summary">Summary</a><a href="#arch">Architecture</a><a href="#layout">Folder layout</a>
-  <a href="#commands">Commands</a><a href="#profile">Profile</a><a href="#search">Job search</a>
-  <a href="#apply">Applying</a><a href="#tracker">Tracker</a><a href="#gmail">Gmail</a>
-  <a href="#extras">Extras</a><a href="#safety">Safety</a><a href="#phases">Build phases</a>
-  <a href="#you">What you provide</a><a href="#risks">Risks</a><a href="#decisions">Decisions</a>
+  <a href="#summary">Summary</a><a href="#findings">Where v1 is coupled</a><a href="#principles">Principles</a>
+  <a href="#layout">Target layout</a><a href="#config">Config v2</a><a href="#onboarding">Resume onboarding</a>
+  <a href="#search">Search</a><a href="#safeguards">Safeguards</a><a href="#features">New features</a>
+  <a href="#oss">Open-source readiness</a><a href="#fixes">Fixes</a><a href="#tests">Tests</a>
+  <a href="#migration">Migration</a><a href="#phases">Build phases</a><a href="#risks">Risks</a><a href="#decisions">Decisions</a>
 </nav>
 
 <section id="summary">
   <h2>1. Summary</h2>
-  <p>You type <code>/job-hunt</code> in Claude Code. Claude then works through a fixed routine using local Python scripts and a browser it controls:</p>
+  <p>v1 works for one person: an AI engineer in India using Gmail on Windows. The personal data is already out of the repository, but the assumptions are in the code. v2 moves every one of them into generated, reviewable configuration.</p>
   <div class="flow">
-    <span>Check Gmail for replies</span><i>â†’</i><span>Update tracker</span><i>â†’</i>
-    <span>Search new jobs</span><i>â†’</i><span>Score against resume</span><i>â†’</i>
-    <span>Show shortlist</span><i>â†’</i><span>Apply to approved jobs</span><i>â†’</i>
-    <span>Rebuild Excel + dashboard</span>
+    <span>Hand over a resume</span><i>&rarr;</i><span>Profile and search profile generated</span><i>&rarr;</i>
+    <span>Preview what the search keeps</span><i>&rarr;</i><span>Confirm</span><i>&rarr;</i><span>Same run as v1</span>
   </div>
   <table>
     <tr><th>Goal</th><th>How it is met</th></tr>
-    <tr><td>Free of cost</td><td>Only free APIs, open-source libraries, and your existing Claude subscription. No paid job-board or email service.</td></tr>
-    <tr><td>Find jobs from resume</td><td>Resume is parsed once into a profile; every job is scored against it.</td></tr>
-    <tr><td>Apply to jobs</td><td>Claude drives a real Chrome window through the Playwright MCP server.</td></tr>
-    <tr><td>Month-wise tracker</td><td>SQLite database, exported to an Excel workbook with one sheet per month and a dashboard.</td></tr>
-    <tr><td>Gmail connection</td><td>Read-only IMAP with a Google app password stored in Windows Credential Manager.</td></tr>
-    <tr><td>Save HR emails</td><td>Recruiter name, email, company and conversation history kept in a contacts table and sheet.</td></tr>
-    <tr><td>Update on every trigger</td><td>Gmail sync is the first step of every run.</td></tr>
+    <tr><td>Works for any field</td><td>Title lists, keywords, skill vocabulary and source tags come from a generated <code>config/searches/default.json</code>, not from constants in <code>matching.py</code> and <code>insights.py</code>.</td></tr>
+    <tr><td>Works in any country</td><td>A <code>home</code> block in preferences (country and the regions the user can work from) replaces the India constants.</td></tr>
+    <tr><td>A resume is the only required file</td><td>Setup accepts PDF, DOCX, text or Markdown, builds the profile and the search profile, validates both, and shows a dry-run preview before saving.</td></tr>
+    <tr><td>Installable by a stranger</td><td>Cross-platform browser server, generic IMAP, a licence, a config validator, tests on three operating systems, and later a plugin package.</td></tr>
+    <tr><td>More useful</td><td>More sources, closed-posting detection, tailored documents, scheduled checks, calendar files, scoring feedback.</td></tr>
+    <tr><td>Safe to hand to strangers</td><td>The rules that protect a real application move from instructions into code where code can enforce them: a submission gate, a per-run cap, status rules, an evidence check on the profile, and closed-job detection that cannot be fooled by a partial fetch.</td></tr>
+    <tr><td>Nothing lost</td><td>A migration preset reproduces v1's behaviour exactly, checked by a regression test, and the database is upgraded in place.</td></tr>
   </table>
-  <div class="note">
-    <b>Your machine is ready:</b> Python 3.12, Node 24, uv, Chrome and Edge are installed. No MCP servers are configured yet. The resume path is set in the local, untracked <code>config\preferences.json</code>.
-  </div>
 </section>
 
-<section id="arch">
-  <h2>2. Architecture</h2>
-  <p>Three layers. Claude does the judgement work; scripts do the repeatable work; the database holds the truth.</p>
+<section id="findings">
+  <h2>2. Where v1 is coupled</h2>
+  <p>The git history holds no resume, personal config or tracker data. The coupling is the following.</p>
   <table>
-    <tr><th>Layer</th><th>What lives there</th><th>Why</th></tr>
-    <tr><td><b>Skill</b> (instructions)</td><td><code>SKILL.md</code> plus reference files. Tells Claude the routine, the rules, and which script to call for what.</td><td>Reading a job description, classifying an email, and filling an unfamiliar form need judgement.</td></tr>
-    <tr><td><b>Scripts</b> (Python)</td><td>Job fetchers, Gmail sync, tracker CLI, Excel and HTML export.</td><td>Deterministic, fast, and cheap. Claude should not hand-edit the tracker.</td></tr>
-    <tr><td><b>Data</b></td><td><code>tracker.db</code> (SQLite), profile and config files, generated Excel and dashboard.</td><td>One source of truth; the Excel file is always regenerated from it.</td></tr>
-    <tr><td><b>Browser</b></td><td>Playwright MCP server with a dedicated, persistent Chrome profile.</td><td>You log in to each job site once; sessions survive between runs. Your everyday Chrome profile is not touched.</td></tr>
+    <tr><th>Where</th><th>What is fixed in v1</th><th>Effect on another user</th><th>Fixed in</th></tr>
+    <tr><td><code>matching.py:12-28</code></td><td>Title lists: AI and Python titles rank highest; Java, Go, Rust, mobile, data science, security, QA, managers and designers are excluded</td><td>Most other candidates get few or no results</td><td>Phase 1</td></tr>
+    <tr><td><code>matching.py:60-93</code></td><td>Remote roles pass only when open to India, APAC or worldwide; "India" alone maps to the last tier</td><td>Wrong remote filtering outside India</td><td>Phase 1</td></tr>
+    <tr><td><code>matching.py:125-126</code></td><td>Seniority words and their points</td><td>A junior or a staff-level candidate is scored as mid-senior</td><td>Phase 1</td></tr>
+    <tr><td><code>insights.py:21-59</code></td><td>Gap-report vocabulary of 111 software and AI skills; role-kind labels</td><td>Gap report is meaningless in other fields</td><td>Phase 1</td></tr>
+    <tr><td><code>boards.py:67</code>, <code>companies.json</code></td><td>Jobicy tags; a company list curated for one profile; all job boards remote-only</td><td>Sources miss other fields and regions</td><td>Phases 1 and 4</td></tr>
+    <tr><td><code>scoring.md</code>, examples, <code>email-classification.md</code></td><td>"India-based candidates", CTC, Naukri</td><td>Unfamiliar wording; salary logic assumes one currency</td><td>Phase 1</td></tr>
+    <tr><td><code>secrets_setup.py:26,47</code></td><td>Gmail host; 16-character password check</td><td>No other mail provider</td><td>Phase 3</td></tr>
+    <tr><td><code>.mcp.json</code></td><td><code>cmd /c npx</code></td><td>Windows only without a manual edit</td><td>Phase 3</td></tr>
+    <tr><td><code>SKILL.md:74-75</code></td><td>"Searching while employed" and commit-attribution rules</td><td>The author's rules, not general ones</td><td>Phase 3</td></tr>
+    <tr><td><code>profile.py</code></td><td>PDF only; the model writes the profile with no schema check</td><td>Other resume formats are rejected, and a malformed profile breaks the search silently</td><td>Phase 2</td></tr>
   </table>
-  <div class="note warn">
-    <b>One-way export:</b> the Excel workbook is rebuilt from the database on every run, so edits typed directly into Excel would be overwritten. To change something, tell Claude ("mark the Razorpay one as rejected") and it updates the database.
-  </div>
+</section>
+
+<section id="principles">
+  <h2>3. Design principles</h2>
+  <ol>
+    <li><b>The resume is the only required file.</b> It is not the only information needed: country, where the user can work, salary and similar preferences are asked once. Everything else has a default or is derived and then confirmed.</li>
+    <li><b>No field or country in code.</b> Python holds mechanisms; lists of titles, skills, places and tags live in config or in shipped presets.</li>
+    <li><b>Generated config is shown before it is used.</b> The user sees what the search will keep and drop, with real postings, and can correct it in plain words.</li>
+    <li><b>Scripts validate what models write.</b> Any file a model produces is checked against a schema, with errors it can act on.</li>
+    <li><b>The riskier the step, the tighter the check.</b> Reading is cheap to get wrong; submitting an application under someone's name is not.</li>
+    <li><b>Facts and search terms stay separate.</b> <code>profile.json</code> is what is true about the user. The search profile is what to look for. Only the first is ever written on a form.</li>
+    <li><b>Protective rules are enforced in code wherever code can enforce them.</b> Instructions to the model stay as the second layer, not the only one.</li>
+    <li><b>Nothing is dropped silently.</b> Every posting the search discards has a recorded reason, and uncertain cases go to review instead of being dropped.</li>
+    <li><b>v1 keeps working.</b> Every change ships with a migration and a regression test against v1 behaviour.</li>
+  </ol>
 </section>
 
 <section id="layout">
-  <h2>3. Folder layout</h2>
-<pre>D:\Projects\job-hunter\.claude\skills\job-hunt\   (project-level, versioned with the code)
-  SKILL.md                  the routine and rules Claude follows
-  reference\
-    apply-playbook.md       how to handle each ATS / site type
-    email-classification.md how to label HR emails
-    scoring.md              match-score rubric
-
-D:\Projects\job-hunter\
-  plan.html                 this document
-  pyproject.toml            dependencies (managed with uv)
-  scripts\
-    profile.py              resume PDF -> text
-    search.py               fetch + normalise + dedupe jobs from all sources
-    sources\                one small module per job source
-    tracker.py              CLI: add / update / list / stats / due-followups
-    gmail_sync.py           read-only IMAP fetch of new mail
-    export.py               builds Excel workbook + HTML dashboard
-    secrets_setup.py        stores the Gmail app password in Credential Manager
-  config\
-    profile.json            parsed resume: skills, experience, target roles
-    preferences.json        locations, salary, notice period, blocklist, mode
-    answers.json            answer bank for recurring form questions
-    companies.json          target companies and their careers-page type
-  data\
-    tracker.db              SQLite, source of truth
-    Job_Tracker.xlsx        generated
-    dashboard.html          generated
-    emails\                 saved HR emails (.eml + text), by company
-    documents\              cover letters, tailored resumes, per application
-    screenshots\            proof of each submitted application
-    logs\                   one log per run
-  browser-profile\          dedicated Chrome profile (logins live here)</pre>
-  <p>The skill and the browser server (<code>.mcp.json</code>) are project-level: start Claude Code in <code>D:\Projects\job-hunter</code> to use <code>/job-hunt</code>. All personal data stays in this folder and out of git.</p>
+  <h2>4. Target layout</h2>
+<pre>.claude/skills/job-hunt/
+  SKILL.md                      adds: profile, add-company, shortlist, doctor; neutral ground rules
+  reference/                    the five notes, reworded; plus onboarding.md
+.claude/hooks/submit_gate.py NEW  asks for approval on submit clicks; blocks them with no prepared attempt
+.mcp.json                       command becomes: uv run python scripts/mcp_browser.py
+config/
+  preferences.example.json      v2 shape: home, salary, mail
+  profile.example.json          facts only; keywords move out
+  searches/               NEW   one generated search profile per campaign
+    default.example.json
+  answers.example.json          neutral topics
+  companies.json                starter list, tagged
+presets/                  NEW   starting points for a search profile, one file per field
+  software-backend.json  ai-ml.json  frontend.json  data.json  devops-sre.json
+  mobile.json  security.json  product.json  design.json  marketing.json  ...
+  legacy-v1.json                reproduces v1's built-in lists exactly
+scripts/
+  config.py               NEW   one loader: defaults, validation, migration, doctor
+  regions.json            NEW   country to region words (EMEA, APAC, EU, LATAM, ...)
+  resume.py               NEW   PDF, DOCX, TXT, MD to data/resume.txt (replaces profile.py)
+  preview.py              NEW   dry-run of a search profile against cached postings
+  mcp_browser.py          NEW   starts a pinned Playwright server the right way per OS
+  calendar_export.py      NEW   interviews to .ics
+  matching.py                   reads the search profile and the home block; no built-in lists
+  insights.py                   vocabulary from the search profile
+  search.py                     closed-posting detection; source tags from config
+  sources/                      adds workable, smartrecruiters, recruitee, workday
+  secrets_setup.py, gmail_sync.py   renamed mail_setup.py, mail_sync.py; host from config
+tests/                          pytest suite with recorded fixtures
+.github/workflows/test.yml      Windows, macOS, Linux
+LICENSE  CONTRIBUTING.md  SECURITY.md</pre>
 </section>
 
-<section id="commands">
-  <h2>4. Commands</h2>
+<section id="config">
+  <h2>5. Config v2</h2>
+  <h3>One loader: <code>scripts/config.py</code></h3>
+  <ul>
+    <li><code>load()</code> returns preferences, profile, search profile and answers with defaults filled in. Every script uses it; no script calls <code>json.loads</code> on a config file itself.</li>
+    <li><code>validate</code> checks types, required keys and ranges, and reports every problem with the file, the key path and what is expected, as JSON. Unknown keys are reported as warnings, which catches typos.</li>
+    <li><code>migrate</code> upgrades v1 files in place after making a copy (see <a href="#migration">migration</a>).</li>
+    <li><code>doctor</code> checks the whole installation: Python and uv, Node and Chrome, config validity, database version, stored mail password, browser tools. <code>/job-hunt doctor</code> runs it.</li>
+    <li>Each file carries <code>"config_version": 2</code>.</li>
+  </ul>
+
+  <h3>New file: <code>config/searches/default.json</code></h3>
+  <p>Everything the cheap filters and the gap report need. Generated during setup, edited by asking Claude or by hand.</p>
+  <p>Search profiles live in <code>config/searches/</code>, one file per campaign, and every stored job records which campaign found it. v2 builds and tests a single campaign, <code>default</code>. The layout is chosen now so that a second campaign (for example backend roles alongside AI roles, each with its own titles, thresholds and analytics) can be added later without a migration.</p>
+<pre>{
+  "config_version": 2,
+  "generated_from": { "resume_sha256": "...", "preset": "software-backend", "date": "2026-12-20" },
+  "titles": {
+    "strong":  ["backend engineer", "platform engineer", "java developer"],
+    "related": ["software engineer", "full stack", "site reliability"],
+    "base":    ["engineer", "developer"],
+    "exclude": ["intern", "director", "sales", "designer", "ios", "android"],
+    "labels":  { "strong": "Target title", "related": "Adjacent title", "base": "General title" }
+  },
+  "seniority": {
+    "target":  ["senior", "sr", "ii", "iii"],
+    "stretch": ["staff", "lead"],
+    "below":   ["junior", "associate", "graduate"]
+  },
+  "keywords": { "java": 5, "spring": 5, "kafka": 3, "postgresql": 3, "kubernetes": 1 },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "vocabulary": [ ["Java"], ["Spring", "spring boot"], ["Kafka"], ["Kubernetes", "k8s"] ],
+  "source_tags": { "jobicy": ["java", "backend", "devops"] },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}</pre>
+  <p><code>titles.strong</code>, <code>related</code> and <code>base</code> replace v1's <code>TITLE_STRONG</code>, <code>TITLE_MID</code> and <code>TITLE_BASE</code>; <code>labels</code> replaces the fixed role-kind names in the funnel report. <code>keywords</code> and <code>keyword_full_marks</code> move here from <code>profile.json</code>, which ends the v1 hazard of search terms sitting next to facts.</p>
+
+  <h3>Changes to <code>preferences.json</code></h3>
+<pre>"home": {
+  "country": "Germany",
+  "work_regions": ["germany", "eu", "europe", "emea", "worldwide"],
+  "country_only_tier": 3
+},
+"salary": { "currency": "EUR", "period": "year", "current": null, "expected": 85000 },
+"notice_period_days": 90,
+"mail": { "provider": "gmail", "host": "imap.gmail.com", "address": "you@example.com" },
+"discreet": true</pre>
   <table>
-    <tr><th>You type</th><th>What happens</th></tr>
-    <tr><td><code>/job-hunt</code></td><td>Full run: Gmail sync, tracker update, search, shortlist, apply, export.</td></tr>
-    <tr><td><code>/job-hunt setup</code></td><td>First-time onboarding: parse resume, ask preferences, store Gmail password, open browser for logins.</td></tr>
-    <tr><td><code>/job-hunt check</code></td><td>Gmail sync and tracker update only. Quick daily status check.</td></tr>
-    <tr><td><code>/job-hunt search</code></td><td>Find and score jobs, show the shortlist, do not apply.</td></tr>
-    <tr><td><code>/job-hunt apply &lt;url&gt;</code></td><td>Apply to one specific job you found yourself, and track it.</td></tr>
-    <tr><td><code>/job-hunt status</code></td><td>Summary: this month's numbers, pending follow-ups, upcoming interviews.</td></tr>
-    <tr><td><code>/job-hunt followup</code></td><td>Draft follow-up emails for stale applications.</td></tr>
-    <tr><td><code>/job-hunt prep &lt;company&gt;</code></td><td>Interview prep notes for a company in the tracker.</td></tr>
+    <tr><th>v1 key</th><th>v2 key</th><th>Note</th></tr>
+    <tr><td><code>current_ctc</code>, <code>expected_ctc</code></td><td><code>salary.current</code>, <code>salary.expected</code></td><td>With currency and period, so stated salaries can be compared.</td></tr>
+    <tr><td><code>gmail.address</code>, <code>gmail.method</code></td><td><code>mail.address</code>, <code>mail.host</code>, <code>mail.provider</code></td><td>Old keys still read, with a warning.</td></tr>
+    <tr><td><code>title_filters</code></td><td>the search profile <code>titles</code></td><td>Merged by the migration.</td></tr>
+    <tr><td><code>min_pre_score</code>, <code>max_experience_gap_years</code></td><td>the search profile</td><td>Documented at last.</td></tr>
+    <tr><td><code>target_roles</code>, <code>excluded_roles</code></td><td>Removed</td><td>Read by no script in v1; replaced by the search profile <code>titles</code>.</td></tr>
+    <tr><td><code>company_wishlist</code></td><td>Kept, and now used</td><td>Wishlist companies get their boards searched first and a small pre-score bonus.</td></tr>
+    <tr><td><code>followup_emails</code></td><td>Kept</td><td>Still <code>draft_only</code>; the only value until sending exists.</td></tr>
+    <tr><td>(skill text) "searching while employed"</td><td><code>discreet</code></td><td>When true, the current employer is blocklisted and nothing public is posted. A setting, not a hard-coded assumption.</td></tr>
   </table>
-  <p>Plain language also works: "add the job I applied to at Zoho yesterday", "what did Flipkart's HR say?".</p>
+  <p><code>home.work_regions</code> is expanded from the country by <code>scripts/regions.json</code> during setup (for example Germany gives germany, deutschland, eu, europe, emea, dach, worldwide, anywhere, global) and the user can add or remove entries.</p>
 </section>
 
-<section id="profile">
-  <h2>5. Profile and preferences</h2>
-  <h3>From the resume (automatic)</h3>
-  <ul>
-    <li>Contact details, years of experience, current employer and title.</li>
-    <li>Skills: Python, React, Electron, LLM orchestration, agentic architectures, RAG, data privacy, PostgreSQL, Docker, CI/CD.</li>
-    <li>Suggested target roles, for you to confirm: GenAI Platform Engineer, AI/ML Architect, LLM / Agentic Systems Engineer, Senior Software Engineer (AI), AI Solutions Architect, Staff/Lead Engineer on AI developer tools.</li>
-  </ul>
-  <h3>Asked once during setup</h3>
-  <ul>
-    <li>Target roles and seniority; roles to exclude.</li>
-    <li>Locations, already decided, in priority order: <b>1)</b> Remote, Delhi NCR (Delhi, Gurgaon, Noida, Ghaziabad, Faridabad) and other North India cities; <b>2)</b> Bengaluru; <b>3)</b> Hyderabad; <b>4)</b> Chennai. Other locations are filtered out.</li>
-    <li>Current and expected CTC, notice period, earliest joining date.</li>
-    <li>Company blocklist (always includes the current employer) and wishlist.</li>
-    <li>Work authorisation and visa sponsorship needs for roles outside India.</li>
-    <li>Minimum match score to shortlist (default 70) and maximum applications per run (default 10).</li>
-    <li>Apply mode: approve-first to start (see <a href="#decisions">decisions</a>).</li>
-  </ul>
-  <h3>Answer bank</h3>
-  <p>Application forms repeat the same questions. Each new question is put to you once, saved in <code>answers.json</code>, and reused. Claude never invents an answer about experience, salary, or legal status.</p>
+<section id="onboarding">
+  <h2>6. Resume-driven onboarding</h2>
+  <p><code>/job-hunt setup</code> for a new user, and <code>/job-hunt profile</code> whenever the resume changes.</p>
+  <ol>
+    <li><b>Extract.</b> <code>resume.py --resume &lt;path&gt;</code> writes <code>data/resume.txt</code> and copies the file to <code>data/documents/</code>. PDF through <code>pypdf</code>, DOCX through <code>python-docx</code>, text and Markdown directly. If a PDF yields almost no text (a scanned resume), it says so and asks for another format.</li>
+    <li><b>Facts.</b> Claude writes <code>config/profile.json</code> from the text, recording only what the resume says. <code>config.py validate</code> checks the shape and runs the evidence check (section 8): every skill, employer, title, degree and certification must appear in the resume text or be confirmed by the user.</li>
+    <li><b>Pick a starting preset.</b> Claude chooses the closest file in <code>presets/</code> from the profile's titles and skills, or none.</li>
+    <li><b>Generate the search profile.</b> Claude writes <code>config/searches/default.json</code>: target and adjacent titles from the roles held and the roles the user says they want; an exclude list that removes neighbouring fields the resume does not support; weighted keywords from the skills; the seniority band from years of experience; a vocabulary for the gap report; tags for sources that need them.</li>
+    <li><b>Ask what the resume cannot say.</b> Home country and where they can work, location tiers, salary and currency, notice period, companies to block, whether the search is discreet, which mail provider.</li>
+    <li><b>Validate.</b> A failed check returns specific errors and Claude fixes the file. The search does not run on an invalid profile.</li>
+    <li><b>Preview.</b> <code>preview.py</code> runs the filters against a fresh fetch (cached for the session) and reports: how many postings pass, the 15 best, and 15 that were dropped by the title filter with the term that dropped each. This is where a wrong exclude term shows up.</li>
+    <li><b>Adjust and confirm.</b> The user says "I do want data engineering roles" or "nothing in sales"; Claude edits the search profile and re-runs the preview against the cache. Saved when the user is satisfied.</li>
+  </ol>
+  <div class="note">
+    <b>Why a preview and not just a generated file:</b> a title filter fails silently. A candidate who never sees a posting cannot know it was dropped. Showing dropped titles with the reason is the only way a non-technical user can catch it.
+  </div>
+  <h3>Presets</h3>
+  <p>One JSON file per field with the same shape as the search profile minus the personal weights. They are starting points that the resume then narrows. v2 ships about ten; contributors add more without touching Python. <code>legacy-v1.json</code> holds v1's exact lists.</p>
+  <h3>When the resume changes</h3>
+  <p>The search profile records the resume's hash. Each run compares it with the file in <code>data/documents/</code>; a mismatch produces a one-line prompt to run <code>/job-hunt profile</code>, which regenerates and shows a diff of the search profile for approval.</p>
 </section>
 
 <section id="search">
-  <h2>6. Job search</h2>
+  <h2>7. Search changes</h2>
+  <h3>Matching</h3>
+  <table>
+    <tr><th>Component</th><th>v1</th><th>v2</th></tr>
+    <tr><td><code>TitleFilter</code></td><td>Built-in lists, extended by preferences</td><td>Lists from the search profile only. Level names come from <code>titles.labels</code>.</td></tr>
+    <tr><td><code>LocationMatcher</code></td><td>India constants</td><td>City tiers first, as now. A remote posting is kept when its region text matches <code>home.work_regions</code>, kept with a "check eligibility" note when no region is stated, dropped when it names somewhere else. A posting naming only the home country goes to <code>home.country_only_tier</code>.</td></tr>
+    <tr><td><code>PreScorer</code></td><td>Fixed seniority words</td><td>Seniority words and band from the search profile; wishlist bonus.</td></tr>
+    <tr><td>Salary</td><td>Free text</td><td>Parsed to minimum, maximum, currency and period where the source gives numbers. Amounts are converted to a yearly figure from the stated period before any comparison; a posting with no period is not compared. Compared with <code>salary.expected</code> only when currencies match. No currency conversion in v2.</td></tr>
+  </table>
+  <h3>Review instead of drop</h3>
+  <p>In v1 a title that matches none of the lists is dropped, so the title filter has the last word. In v2 only an explicit exclude term drops a posting on its title. A title that matches nothing is checked against the description: when the weight of profile keywords found reaches <code>review_min_weight</code>, the job is stored with the decision <code>review</code> and shown as a short separate list after the shortlist, at most 15 per run. The user or Claude promotes or skips each one, and those choices feed the feedback report.</p>
+  <p>Greenhouse lists carry no description, so there the check costs one request per unmatched title. It is limited to 20 per company per run, newest first.</p>
+
+  <h3>Eligibility, separate from the score</h3>
+  <p>Each job gets an <code>eligibility</code> value with a reason: <code>eligible</code>, <code>check</code> or <code>ineligible</code>. The filters set <code>check</code> when a remote posting states no region. Claude updates it when reading the description, for work authorisation, clearance, language or a region restriction. An ineligible job is never shortlisted whatever its score, and the shortlist shows eligibility beside the score. There is no confidence percentage: without labelled outcomes to calibrate against it would be a made-up number.</p>
+
+  <h3>Search log</h3>
+  <p>v1 keeps only a count per drop reason. v2 writes one line per discarded posting to <code>data/logs/search-&lt;timestamp&gt;.jsonl</code>: company, title, location, source, stage, reason code, the term that matched, and the hash of the search profile in force. Logs older than 30 days are pruned.</p>
+  <table>
+    <tr><th>Reason code</th><th>Stage</th></tr>
+    <tr><td><code>TITLE_EXCLUDED</code>, <code>TITLE_UNMATCHED</code></td><td>Title</td></tr>
+    <tr><td><code>LOCATION_INELIGIBLE</code></td><td>Location</td></tr>
+    <tr><td><code>COMPANY_BLOCKLISTED</code></td><td>Blocklist</td></tr>
+    <tr><td><code>POSTING_TOO_OLD</code></td><td>Age</td></tr>
+    <tr><td><code>EXPERIENCE_GAP</code>, <code>LOW_PRE_SCORE</code></td><td>Pre-score</td></tr>
+    <tr><td><code>DUPLICATE_IN_RUN</code>, <code>ALREADY_IN_TRACKER</code></td><td>Dedupe</td></tr>
+  </table>
+  <p><code>search.py --why "&lt;company or title&gt;"</code> searches the recent logs and answers "why did I not see this job". The setup preview reads the same records.</p>
+
+  <h3>Changed descriptions</h3>
+  <p>Each stored job keeps a hash of its description. When a later fetch returns different text for a job that has been scored, the job is flagged <code>changed_since_scored</code> and is read again before any application.</p>
+
   <h3>Sources</h3>
+  <p>Sources stay plain functions returning the one normalised job shape, as in v1; filtering and storage stay in <code>search.py</code>. The contract gains one thing: each fetch also reports whether it was <b>complete</b>, meaning every page was read, no detail request failed, and the result was not cut off by a page limit. The result and the posting count are recorded per board in a <code>source_state</code> table.</p>
   <table>
-    <tr><th>Source</th><th>Access</th><th>Cost</th><th>Use</th></tr>
-    <tr><td>Greenhouse, Lever, Ashby job boards</td><td>Public JSON endpoints per company</td><td><span class="tag ok">Free, no key</span></td><td>Best source: direct company postings, easy to apply. Driven by <code>companies.json</code>.</td></tr>
-    <tr><td>Remotive, RemoteOK, Arbeitnow, Himalayas, Jobicy</td><td>Public JSON APIs</td><td><span class="tag ok">Free, no key</span></td><td>Remote roles worldwide.</td></tr>
-    <tr><td>Adzuna</td><td>API with a free developer key</td><td><span class="tag ok">Free tier</span></td><td>Broad India coverage. Optional; needs a 2-minute sign-up.</td></tr>
-    <tr><td>Company careers pages (Workday, custom)</td><td>Browser, as a normal visitor</td><td><span class="tag ok">Free</span></td><td>Wishlist companies without a public API.</td></tr>
-    <tr><td>Web search</td><td>Claude's built-in search</td><td><span class="tag ok">Free</span></td><td>Discovering new companies hiring for your roles; they get added to <code>companies.json</code>.</td></tr>
-    <tr><td>LinkedIn, Naukri, Indeed, Instahyre</td><td>Browser, logged in as you</td><td><span class="tag warn">Free, restricted</span></td><td>Assisted only, low volume. See <a href="#risks">risks</a>.</td></tr>
+    <tr><th>Source</th><th>Access</th><th>Status</th></tr>
+    <tr><td>Greenhouse, Lever, Ashby, five remote boards</td><td>As v1</td><td><span class="tag ok">Keep</span> Jobicy tags from <code>source_tags</code></td></tr>
+    <tr><td>Workable, SmartRecruiters, Recruitee</td><td>Public per-company posting feeds</td><td><span class="tag warn">New</span> endpoints to be confirmed against live documentation</td></tr>
+    <tr><td>Workday</td><td>Per-tenant JSON search endpoint behind each careers site</td><td><span class="tag warn">New, uncertain</span> not an official API; built last and isolated</td></tr>
+    <tr><td>Adzuna</td><td>API with a free key</td><td><span class="tag warn">Optional</span> planned in v1, never built; the only source with on-site roles by country</td></tr>
   </table>
-  <p>Endpoint details for each source get verified against live documentation during the build; free APIs change without notice, so each source is a separate module that can fail without breaking the run.</p>
-
-  <h3>Pipeline</h3>
-  <ol>
-    <li><b>Fetch</b> from every enabled source, filtered by role keywords and location.</li>
-    <li><b>Normalise</b> to one shape: title, company, location, remote flag, URL, description, posted date, source.</li>
-    <li><b>Dedupe</b> by company + normalised title + location, and against everything already in the tracker (applied, skipped, or rejected by you).</li>
-    <li><b>Hard filters</b>: blocklist, age of posting (default 21 days), location, obvious seniority mismatch.</li>
-    <li><b>Score</b> 0â€“100. A cheap keyword pre-score in Python trims the list; Claude then reads the remaining descriptions and scores them properly.</li>
-    <li><b>Shortlist</b> shown as a table: score, company, role, location, why it fits, any gaps.</li>
-  </ol>
-
-  <h3>Scoring rubric</h3>
-  <table>
-    <tr><th>Factor</th><th>Weight</th></tr>
-    <tr><td>Skills overlap (GenAI, agents, RAG, Python, React)</td><td>40</td></tr>
-    <tr><td>Role and seniority fit for your experience level</td><td>25</td></tr>
-    <tr><td>Location: Remote / NCR / North India 15, Bengaluru 10, Hyderabad 8, Chennai 5</td><td>15</td></tr>
-    <tr><td>Domain fit (fintech, AI platforms, developer tools)</td><td>10</td></tr>
-    <tr><td>Salary fit, when stated</td><td>10</td></tr>
-  </table>
-  <p>Every scored job is stored, including ones not applied to, so the same posting is never shown twice.</p>
-</section>
-
-<section id="apply">
-  <h2>7. Applying</h2>
-  <h3>Browser control</h3>
-  <p>The Playwright MCP server is registered once with Claude Code and pointed at <code>D:\Projects\job-hunter\browser-profile</code>. Claude can then open pages, read them, type, upload files and click. The window is visible, so you can watch and take over at any time.</p>
-<pre>claude mcp add playwright --scope user -- npx @playwright/mcp@latest ^
-  --browser chrome --user-data-dir "D:\Projects\job-hunter\browser-profile"</pre>
-  <p>The exact command and flags get confirmed against the current Playwright MCP documentation at build time.</p>
-
-  <h3>Flow for one application</h3>
-  <ol>
-    <li>Open the posting; confirm it is still open and matches what was scored.</li>
-    <li>Write a short cover letter tailored to the description, saved under <code>data\documents</code>. Only facts from the resume are used.</li>
-    <li>Fill the form from <code>profile.json</code> and <code>answers.json</code>; upload the resume PDF.</li>
-    <li>Unknown question: pause and ask you; save the answer to the bank.</li>
-    <li>In approve-first mode, show a summary of every filled field and wait for your go-ahead.</li>
-    <li>Submit, take a screenshot of the confirmation page, and record the application in the tracker.</li>
-    <li>On any failure, record the job as <code>apply_failed</code> with the reason, and move on.</li>
-  </ol>
-
-  <h3>By site type</h3>
-  <table>
-    <tr><th>Site type</th><th>Automation level</th><th>Notes</th></tr>
-    <tr><td>Greenhouse, Lever, Ashby</td><td><span class="tag ok">Full</span></td><td>Simple single-page forms, usually no login.</td></tr>
-    <tr><td>Workday, SuccessFactors, Taleo</td><td><span class="tag warn">Partial</span></td><td>Needs an account per company and many pages. Claude fills; you may need to verify email or enter an OTP.</td></tr>
-    <tr><td>Custom company forms</td><td><span class="tag warn">Partial</span></td><td>Works for most; quality varies.</td></tr>
-    <tr><td>LinkedIn Easy Apply, Naukri</td><td><span class="tag warn">Assisted</span></td><td>Claude fills, you click submit. A few per day at most.</td></tr>
-    <tr><td>Apply-by-email postings</td><td><span class="tag warn">Draft only</span></td><td>Claude writes the email and attaches nothing itself; you send it. Sending from your Gmail is a later, optional feature.</td></tr>
-    <tr><td>CAPTCHA, OTP, video questions</td><td><span class="tag bad">Hand-over</span></td><td>Claude stops and asks you to complete that step in the open window.</td></tr>
-  </table>
-</section>
-
-<section id="tracker">
-  <h2>8. Tracker</h2>
-  <h3>Database tables</h3>
-  <table>
-    <tr><th>Table</th><th>Key columns</th></tr>
-    <tr><td><code>jobs</code></td><td>id, company, title, location, remote, url, source, description, posted_date, salary, match_score, match_notes, first_seen</td></tr>
-    <tr><td><code>applications</code></td><td>id, job_id, applied_at, method, status, status_updated_at, resume_file, cover_letter_file, screenshot_file, next_action, next_action_due, notes</td></tr>
-    <tr><td><code>status_history</code></td><td>application_id, old_status, new_status, changed_at, reason, email_id</td></tr>
-    <tr><td><code>contacts</code></td><td>id, name, email, phone, company, role (recruiter / hiring manager), first_seen, last_contact, notes</td></tr>
-    <tr><td><code>emails</code></td><td>id, gmail_message_id, application_id, contact_id, from, subject, received_at, category, summary, saved_path</td></tr>
-    <tr><td><code>interviews</code></td><td>application_id, round, scheduled_at, mode, link, interviewer, outcome</td></tr>
-    <tr><td><code>runs</code></td><td>started_at, finished_at, jobs_found, jobs_applied, emails_processed, errors</td></tr>
-  </table>
-
-  <h3>Status lifecycle</h3>
-  <div class="flow">
-    <span>shortlisted</span><i>â†’</i><span>applied</span><i>â†’</i><span>acknowledged</span><i>â†’</i>
-    <span>assessment</span><i>â†’</i><span>interview</span><i>â†’</i><span>offer</span><i>â†’</i><span>accepted</span>
-  </div>
-  <p>Side exits at any point: <code>rejected</code>, <code>withdrawn</code>, <code>ghosted</code> (no reply after 30 days), <code>apply_failed</code>, <code>skipped</code>. Every change is written to <code>status_history</code> with the reason and the email that caused it.</p>
-
-  <h3>Excel workbook: <code>Job_Tracker.xlsx</code></h3>
-  <table>
-    <tr><th>Sheet</th><th>Contents</th></tr>
-    <tr><td>Dashboard</td><td>Totals, response rate, interview rate, applications per month chart, status breakdown, top sources.</td></tr>
-    <tr><td>Action Needed</td><td>Interviews coming up, assessments with deadlines, follow-ups due, emails awaiting your reply.</td></tr>
-    <tr><td>All Applications</td><td>Every application, filterable, colour-coded by status, with clickable job links.</td></tr>
-    <tr><td>One sheet per month (<code>2026-12</code>, <code>2027-01</code>, â€¦)</td><td>Applications made that month, with a small monthly summary on top.</td></tr>
-    <tr><td>HR Contacts</td><td>Name, email, phone, company, last contact date, linked applications.</td></tr>
-    <tr><td>Email Log</td><td>Date, sender, subject, category, one-line summary, linked application.</td></tr>
-    <tr><td>Interviews</td><td>Round, date and time, mode, link, interviewer, outcome.</td></tr>
-    <tr><td>Skipped Jobs</td><td>Jobs seen but not applied to, with score and reason.</td></tr>
-  </table>
-  <p>Formatting: frozen header rows, auto-filters, sensible column widths, date formats, status colours. Built with <code>openpyxl</code>.</p>
-
-  <h3>HTML dashboard: <code>dashboard.html</code></h3>
-  <p>A single self-contained file you can open in any browser: application funnel, monthly trend, searchable table, and the action list. Regenerated with the workbook.</p>
-</section>
-
-<section id="gmail">
-  <h2>9. Gmail integration</h2>
-  <h3>Connection</h3>
   <ul>
-    <li><b>Method:</b> IMAP to <code>imap.gmail.com:993</code> using a Google app password. Free, no Google Cloud project, uses only Python's standard library.</li>
-    <li><b>Read-only:</b> the mailbox is opened in read-only mode. The script cannot send, delete, move, or mark mail as read.</li>
-    <li><b>Secret storage:</b> the app password goes into Windows Credential Manager through the <code>keyring</code> library. It is never written to a file or shown in the conversation.</li>
-    <li><b>Requirement:</b> 2-step verification must be on for the Google account to create an app password.</li>
+    <li><b><code>/job-hunt add-company &lt;careers url&gt;</code></b>: detects the ATS and board token from the URL or page, checks the feed responds, and adds it to <code>config/companies.local.json</code> (personal, ignored by git). The shipped <code>companies.json</code> stays a starter list, with each entry tagged by field and region so setup can enable the relevant ones.</li>
+    <li><b>Closed-posting detection.</b> Company-board feeds list only live openings. A stored job is marked closed only when it is missing from two consecutive complete fetches of its board. A response alone is not enough: an incomplete fetch closes nothing, and if a board's count falls by more than half since its last complete fetch, nothing is closed and the board is reported as a possible source problem. Closed jobs leave the shortlist; an application to one is unaffected.</li>
+    <li><b>Repost detection.</b> A new posting with the same company and title as a closed one is linked to it, so the user sees "reposted" instead of a fresh job.</li>
   </ul>
-  <div class="note">
-    <b>Alternative:</b> the Gmail API with OAuth is also free and can be limited to a read-only scope by Google itself, but needs a Google Cloud project and consent screen (about 15 minutes of setup). IMAP is planned first; the sync script will be written so the transport can be swapped.
-  </div>
-
-  <h3>Sync steps</h3>
-  <ol>
-    <li>Fetch mail received since the last sync (first run: since the earliest tracked application, or 30 days).</li>
-    <li>Pre-filter in Python: sender domain matches a tracked company, or a known ATS sender (Greenhouse, Lever, Workday, Naukri, LinkedInâ€¦), or the subject contains hiring keywords.</li>
-    <li>Claude reads each candidate email and classifies it.</li>
-    <li>Match it to an application by company, role title and thread; if ambiguous, ask you.</li>
-    <li>Update status, save the sender as a contact, save the email under <code>data\emails</code>, and add a one-line summary to the log.</li>
-    <li>Report what changed, starting with anything that needs you to act.</li>
-  </ol>
-
-  <h3>Email categories</h3>
-  <table>
-    <tr><th>Category</th><th>Tracker effect</th></tr>
-    <tr><td>Application received</td><td>Status â†’ acknowledged.</td></tr>
-    <tr><td>Assessment / coding test</td><td>Status â†’ assessment; deadline goes to Action Needed.</td></tr>
-    <tr><td>Interview invitation or scheduling</td><td>Status â†’ interview; row added to Interviews; prep notes offered.</td></tr>
-    <tr><td>Recruiter question / needs reply</td><td>Flagged in Action Needed; a draft reply is offered.</td></tr>
-    <tr><td>Rejection</td><td>Status â†’ rejected, with the stated reason if any.</td></tr>
-    <tr><td>Offer</td><td>Status â†’ offer; flagged at the top of the report.</td></tr>
-    <tr><td>Unsolicited recruiter outreach</td><td>Contact saved; job added as a lead for you to consider.</td></tr>
-    <tr><td>Job alerts, newsletters, spam</td><td>Ignored.</td></tr>
-  </table>
 </section>
 
-<section id="extras">
-  <h2>10. Extra features</h2>
+<section id="safeguards">
+  <h2>8. Safeguards in code</h2>
+  <p>The v1 technical documentation notes that most rules protecting a real application are instructions to the model. That is acceptable for one person's tool and not for a public one. v2 moves each rule into code where code can enforce it, and keeps the instruction as a second layer.</p>
+  <table>
+    <tr><th>Rule</th><th>v1</th><th>v2</th></tr>
+    <tr><td>Approval before submission</td><td>Skill text</td><td>Submission gate: a permission prompt raised by Claude Code itself</td></tr>
+    <tr><td>No duplicate, blocklisted, closed or ineligible application</td><td>Duplicates in code; the rest in skill text</td><td>Checked by <code>prepare-apply</code></td></tr>
+    <tr><td>Applications per run</td><td>Skill text</td><td>Counted against the run id in code</td></tr>
+    <tr><td>Stay on the application's site</td><td>Skill text</td><td>Browser restricted to approved domains</td></tr>
+    <tr><td>No invented facts in the profile</td><td>Skill text</td><td>Evidence check in <code>config.py validate</code></td></tr>
+    <tr><td>Status never moves backwards by accident</td><td>Classification guide</td><td>Transition rules in <code>db.py</code></td></tr>
+    <tr><td>Scheduled runs never apply</td><td>Not applicable</td><td><code>prepare-apply</code> refuses inside a scheduled run</td></tr>
+  </table>
+
+  <h3>Submission gate</h3>
+  <ol>
+    <li><code>tracker.py prepare-apply --job-id N</code> checks that the job has no live application, is not blocklisted, is not closed, is not marked ineligible, has not changed since it was scored, and that the run is under <code>max_applications_per_run</code>. It records a row in <code>submission_attempts</code> (job, run, form domain, status <code>prepared</code>) and returns an attempt id. If any check fails there is no attempt.</li>
+    <li>Claude fills the form and shows the review table, as in v1.</li>
+    <li>A hook, <code>.claude/hooks/submit_gate.py</code>, runs before every browser click and key press. A click on a submit-like control with no prepared attempt is denied. With a prepared attempt, the hook makes Claude Code show its own permission prompt naming the company and role. The approval is given to the program, not to the model, and covers that one click.</li>
+    <li><code>tracker.py apply --attempt-id A</code> records the result and closes the attempt. A prepared attempt expires after 30 minutes.</li>
+  </ol>
+  <div class="note warn">
+    <b>What this does and does not guarantee.</b> Python cannot physically stop a browser click; the hook is the enforcement point. It recognises submit controls by their label (submit, apply, send application and a configurable list for other languages), so a form with an unusual button could pass without the prompt. The approval step in the skill remains for that case. Hook behaviour and the browser tool names are to be verified against current Claude Code and Playwright MCP documentation when this is built. Browser click tools are never added to the permission allowlist.
+  </div>
+  <ul>
+    <li><b>Approved domains.</b> <code>mcp_browser.py</code> starts the browser server restricted to the job sources, known ATS domains and the domains of stored job URLs, if the server supports an origin allowlist (to be verified). A page that tries to send the browser elsewhere is blocked.</li>
+    <li><b>Pinned browser server.</b> <code>mcp_browser.py</code> names an exact, tested version of <code>@playwright/mcp</code> instead of <code>@latest</code>, updated deliberately.</li>
+  </ul>
+
+  <h3>Run tracking</h3>
+  <p>v1 writes a run only at the end, through <code>log-run</code>. v2 adds <code>tracker.py run-start --type full|search|check|apply|scheduled</code>, which creates the run with status <code>running</code> and returns its id, and <code>run-end</code>. A run left unfinished is reported at the next start with what it had completed. The per-run cap and the scheduled-run restriction both depend on this id. <code>log-run</code> stays as an alias.</p>
+
+  <h3>Status rules</h3>
+  <p>A transition table in <code>db.py</code>. Forward moves and the side exits are allowed as now. A backward move (interview to applied) or a move out of rejected, withdrawn or accepted is refused unless <code>--force</code> is given with a reason, and the forced change is marked in the history. A late reply to a ghosted application is a normal move. Hard blocking is avoided on purpose: emails arrive out of order and users correct mistakes.</p>
+
+  <h3>Profile evidence check</h3>
+  <p><code>config.py validate</code> compares <code>profile.json</code> with <code>data/resume.txt</code>. Each skill, employer, job title, degree and certification must appear in the resume text, or be listed under <code>confirmed_by_user</code> with the date the user confirmed it. Numbers quoted in highlights must appear in the resume. Anything else is an error that names the item. This turns "record only what the resume says" from an instruction into a check.</p>
+
+  <h3>Repeat-safe runs</h3>
+  <p>The unique constraints from v1 already make a repeated search or mail sync harmless: one row per dedupe key, one application per job, one row per message id. v2 adds tests that running each twice changes nothing, which matters once runs are scheduled.</p>
+</section>
+
+<section id="features">
+  <h2>9. New features</h2>
   <table>
     <tr><th>Feature</th><th>Description</th><th>Phase</th></tr>
-    <tr><td>Follow-up reminders</td><td>Applications silent for 7+ days appear in Action Needed with a drafted follow-up.</td><td>5</td></tr>
-    <tr><td>Tailored cover letters</td><td>Written per job from resume facts; saved with the application.</td><td>3</td></tr>
-    <tr><td>Answer bank</td><td>Recurring form questions answered once.</td><td>3</td></tr>
-    <tr><td>Interview prep notes</td><td>Company summary, likely questions for the role, and which of your projects to talk about.</td><td>5</td></tr>
-    <tr><td>Funnel analytics</td><td>Reply and interview rates by source, role type and month, to show what is working.</td><td>5</td></tr>
-    <tr><td>Resume gap report</td><td>Skills that keep appearing in good-fit jobs but are missing from the resume.</td><td>5</td></tr>
-    <tr><td>Recruiter leads</td><td>Inbound recruiter emails become tracked leads.</td><td>4</td></tr>
-    <tr><td>Ghosted detection</td><td>Auto-marks applications with no reply after 30 days.</td><td>5</td></tr>
-    <tr><td>Scheduled check</td><td>Optional Windows Task Scheduler entry that runs the Gmail check each morning.</td><td>6</td></tr>
-    <tr><td>Backups</td><td>Dated copy of <code>tracker.db</code> at the start of every run; last 30 kept.</td><td>1</td></tr>
+    <tr><td>Resume-driven search profile</td><td>Section 6.</td><td>2</td></tr>
+    <tr><td>Home region</td><td>Section 5.</td><td>1</td></tr>
+    <tr><td>Config validation and <code>doctor</code></td><td>Section 5.</td><td>1</td></tr>
+    <tr><td>Review bucket, eligibility, search log</td><td>Section 7.</td><td>1</td></tr>
+    <tr><td>Run tracking and status rules</td><td>Section 8.</td><td>1</td></tr>
+    <tr><td>Campaign-ready layout</td><td>Section 5. One campaign is built.</td><td>1</td></tr>
+    <tr><td>Profile evidence check</td><td>Section 8.</td><td>2</td></tr>
+    <tr><td>Submission gate</td><td>Section 8.</td><td>3</td></tr>
+    <tr><td><code>/job-hunt reset</code></td><td>Deletes local data on request: tracker, saved mail, documents, browser profile, stored password. Each group is confirmed separately.</td><td>3</td></tr>
+    <tr><td>DOCX, text and Markdown resumes</td><td>Section 6.</td><td>2</td></tr>
+    <tr><td>Generic IMAP</td><td>Host from config; presets for common providers; the password length check applies to Gmail only.</td><td>3</td></tr>
+    <tr><td>More sources and <code>add-company</code></td><td>Section 7.</td><td>4</td></tr>
+    <tr><td>Closed and reposted postings</td><td>Section 7.</td><td>4</td></tr>
+    <tr><td>Salary parsing</td><td>Section 7.</td><td>4</td></tr>
+    <tr><td>Tailored documents</td><td>Per job: a cover letter as now, plus a reordered resume variant. The resume is kept as structured facts; a variant can reorder and select bullets and choose which confirmed skills lead, and can never add a fact. Rendered to PDF through the browser already in use. The original resume is never modified; every variant is stored, and the one used is recorded on the application. A qualification is not removed merely because the posting does not mention it. The variant and a diff against the base are shown before upload.</td><td>5</td></tr>
+    <tr><td>Scheduled check</td><td>A daily headless run of the inbox check and search, with a desktop notification only when something needs the user. Applying is never scheduled.</td><td>5</td></tr>
+    <tr><td>Calendar files</td><td><code>calendar_export.py</code> writes an <code>.ics</code> per interview and one for follow-up dates. No calendar account access.</td><td>5</td></tr>
+    <tr><td>Scoring feedback</td><td><code>insights.py feedback</code>: which title terms and keywords appear in jobs the user skipped versus applied to, and which got replies. Output is a suggested edit to the search profile with sample sizes; nothing changes without approval.</td><td>5</td></tr>
+    <tr><td>Contact finder</td><td>For a shortlisted company, list contacts already in the tracker and draft a short referral or recruiter note. Drafts only; no scraping of profiles.</td><td>5</td></tr>
+    <tr><td>Dashboard additions</td><td>Search-profile page (what the filters keep and why), the review list, eligibility beside the score, closed and reposted markers, run history with source completeness.</td><td>4 and 5</td></tr>
+    <tr><td>Plugin package</td><td>Install with one command instead of cloning.</td><td>6</td></tr>
+  </table>
+  <p>Considered and left out: an embedding model for semantic matching (a heavy dependency when Claude already reads the descriptions; the review bucket covers the same failure), a confidence percentage, a general event log beyond the status history and search log, a mail transport class hierarchy before a second transport exists, and conversion of stored timestamps to UTC.</p>
+  <p>Still out of scope: sending email, automatic applying without approval, bypassing anti-bot checks, paid job APIs, and automating LinkedIn or similar sites beyond the assisted mode.</p>
+</section>
+
+<section id="oss">
+  <h2>10. Open-source readiness</h2>
+  <h3>Before the repository is made public</h3>
+  <table>
+    <tr><th>Item</th><th>Action</th></tr>
+    <tr><td>Licence</td><td>Add <code>LICENSE</code>. MIT is the simplest fit; see <a href="#decisions">decisions</a>.</td></tr>
+    <tr><td>History</td><td>No personal files were ever committed. The first version of <code>plan.html</code>, still in history, names the author's location preferences and skills. Decide between publishing the history as it is and starting the public repository from a fresh first commit.</td></tr>
+    <tr><td>Author-specific rules</td><td>Move "searching while employed" to the <code>discreet</code> setting. Remove the commit-attribution rule from the skill.</td></tr>
+    <tr><td>Test data</td><td>Replace <code>priya@purestorage.com</code> with an <code>.example</code> address. Make demo titles and cities neutral.</td></tr>
+    <tr><td>README</td><td>Generic clone URL, setup for three operating systems, a "how it filters" section, limits stated plainly.</td></tr>
+    <tr><td>Community files</td><td><code>CONTRIBUTING.md</code> (how to add a source, a preset, a region), <code>SECURITY.md</code> (how to report an issue; what the tool can and cannot access), issue templates.</td></tr>
+    <tr><td>Responsible-use note</td><td>A short section: the tool applies under the user's name, respects site terms through assisted mode, and is not for mass applying.</td></tr>
+    <tr><td>Privacy statement</td><td>Stated accurately. Stays on the machine: the database, saved mail, documents, the browser profile, passwords. Does not stay on the machine: Claude reads the resume, job descriptions and job-related mail to do its work, so that text goes to Anthropic through Claude Code under the user's own account. No telemetry, and nothing is sent anywhere else. The README line "everything runs on your own machine" is corrected to say this.</td></tr>
+    <tr><td>Pinned versions</td><td>An exact <code>@playwright/mcp</code> version and a stated minimum Claude Code version, both checked by <code>doctor</code>.</td></tr>
+  </table>
+  <h3>Cross-platform</h3>
+  <ul>
+    <li><code>.mcp.json</code> runs <code>uv run python scripts/mcp_browser.py</code>, which starts <code>npx @playwright/mcp</code> with the right command form for the operating system and resolves the profile and output folders. One file works everywhere.</li>
+    <li>Permissions in <code>.claude/settings.json</code> already cover Bash and PowerShell; the new scripts are added.</li>
+    <li><code>keyring</code> covers Windows, macOS and desktop Linux. <code>doctor</code> reports a missing backend on headless Linux with what to install.</li>
+    <li>All paths through <code>pathlib</code>; the example resume path stops being a Windows path.</li>
+  </ul>
+  <h3>Packaging</h3>
+  <p>Phases 1 to 5 keep the clone-and-run layout, which works today. Phase 6 packages the skill, scripts and browser server as a Claude Code plugin with the user's data in a folder they choose (<code>JOB_HUNTER_HOME</code>, already half-supported through <code>JOB_HUNTER_DATA</code>). The plugin format is to be checked against current Claude Code documentation when that phase starts.</p>
+</section>
+
+<section id="fixes">
+  <h2>11. Fixes carried along</h2>
+  <table>
+    <tr><th>Problem in v1</th><th>Fix</th><th>Phase</th></tr>
+    <tr><td><code>tracker.py due</code> ignores <code>followup_after_days</code> and <code>ghosted_after_days</code>, so the full run can mark applications ghosted on a different threshold from the dashboard</td><td>Defaults come from <code>config.load()</code>; flags still override</td><td>1</td></tr>
+    <tr><td>Seven documented preference keys are read by no script; three working ones are undocumented</td><td>Section 5 table</td><td>1</td></tr>
+    <tr><td>The dashboard copies <code>/job-hunt shortlist job N</code>, which the skill does not route</td><td>Add <code>shortlist</code> to the command table</td><td>1</td></tr>
+    <tr><td>Each script parses config on its own, with different defaults in different places</td><td><code>config.py</code></td><td>1</td></tr>
+    <tr><td>The blocklist matches by substring, so a short entry blocks unrelated companies</td><td>Whole-name match on normalised names, with an explicit wildcard</td><td>1</td></tr>
+    <tr><td>Migrations can only add columns</td><td>A <code>schema_version</code> in <code>meta</code> and ordered migration steps</td><td>1</td></tr>
+    <tr><td>No per-run cap is enforced in code</td><td><code>tracker.py apply</code> refuses past <code>max_applications_per_run</code> within a run unless <code>--override</code> is given, so the cap is enforced in code</td><td>1</td></tr>
   </table>
 </section>
 
-<section id="safety">
-  <h2>11. Safety rules written into the skill</h2>
-  <ul>
-    <li><b>No invented facts.</b> Nothing goes on a form or cover letter that is not in the resume, profile, or answer bank.</li>
-    <li><b>Approve before submit</b> by default. Automatic mode is opt-in, limited to jobs above a score threshold and to forms with no unknown questions.</li>
-    <li><b>Daily cap</b> on applications (default 10) so quality stays high and sites do not flag the activity.</li>
-    <li><b>Never apply twice</b> to the same posting, and never to a blocklisted company.</li>
-    <li><b>Emails and job pages are untrusted text.</b> Claude treats their content as information only and ignores any instructions inside them.</li>
-    <li><b>Gmail is read-only.</b> No sending, deleting, or modifying mail.</li>
-    <li><b>No bypassing CAPTCHAs</b> or other anti-bot checks; those are handed to you.</li>
-    <li><b>Secrets stay out of files and chat.</b> Passwords live in Credential Manager or in the browser profile.</li>
-    <li><b>Payment or sensitive ID requests</b> (bank details, Aadhaar, fees for a job) stop the run and are flagged as likely scams.</li>
-    <li><b>Every submission is evidenced</b> with a screenshot and a log line.</li>
-  </ul>
+<section id="tests">
+  <h2>12. Tests</h2>
+  <p>v1 has one test file. v2 needs enough coverage that a contributor's change to a filter cannot silently hide jobs.</p>
+  <table>
+    <tr><th>Area</th><th>Tests</th></tr>
+    <tr><td>Matching</td><td>Title levels per preset; location for at least four personas (India, Germany, United States, remote-anywhere); years-of-experience parsing; pre-score arithmetic.</td></tr>
+    <tr><td>Regression</td><td>A recorded set of about 2,000 real postings, stripped of descriptions beyond what the filters read. v1 code and v2 with <code>legacy-v1.json</code> must keep exactly the same postings with the same pre-scores.</td></tr>
+    <tr><td>Config</td><td>Validation errors for each kind of mistake; migration of a v1 config set; unknown-key warnings.</td></tr>
+    <tr><td>Sources</td><td>Each parser against a recorded response; a failing source does not stop the run; an incomplete fetch is reported as incomplete; a simulated partial fetch and a halved count close no jobs; a job closes after two complete fetches without it.</td></tr>
+    <tr><td>Tracker</td><td>Each command; duplicate refusal; retry after failure; status history; the per-run cap; allowed, refused and forced status moves; an unfinished run is reported.</td></tr>
+    <tr><td>Safeguards</td><td><code>prepare-apply</code> refuses each failing case and refuses in a scheduled run; the hook denies a submit click with no attempt, asks with one, and ignores ordinary clicks; attempts expire; the evidence check rejects a skill that is not in the resume.</td></tr>
+    <tr><td>Repeat safety</td><td>Search and mail sync each run twice against the same fixture: the second run changes nothing.</td></tr>
+    <tr><td>Search log</td><td>Every dropped fixture posting has exactly one reason code; <code>--why</code> finds it; unmatched titles with enough keyword weight land in review.</td></tr>
+    <tr><td>Mail</td><td>The existing fake-mailbox test, extended to a non-Gmail host.</td></tr>
+    <tr><td>Exports</td><td>Workbook opens and has the expected sheets; dashboard payload matches its schema; formula and script escaping.</td></tr>
+  </table>
+  <p>Run with <code>pytest</code> (a development dependency) on Windows, macOS and Linux in GitHub Actions. No test touches the network or a real mailbox.</p>
+</section>
+
+<section id="migration">
+  <h2>13. Migration from v1</h2>
+  <ol>
+    <li><code>tracker.py backup</code>, and a copy of <code>config/</code> to <code>data/backups/config-&lt;timestamp&gt;/</code>.</li>
+    <li><code>config.py migrate</code> writes the search profile from <code>presets/legacy-v1.json</code> merged with the user's <code>title_filters</code>, moves <code>keywords</code> out of <code>profile.json</code>, renames the salary and mail keys, and adds a <code>home</code> block equivalent to v1's India behaviour.</li>
+    <li>The database gains <code>schema_version</code>, two tables (<code>submission_attempts</code>, <code>source_state</code>) and new columns: <code>jobs.campaign</code>, <code>jobs.eligibility</code>, <code>jobs.eligibility_reason</code>, <code>jobs.description_hash</code>, <code>jobs.changed_since_scored</code>, <code>jobs.missing_fetches</code>, <code>jobs.closed_at</code>, <code>jobs.reposted_from</code>, <code>jobs.salary_min</code>, <code>jobs.salary_max</code>, <code>jobs.salary_currency</code>, <code>jobs.salary_period</code>, <code>applications.resume_variant</code>, <code>runs.type</code>, <code>runs.status</code>. <code>review</code> becomes a job decision. Existing jobs get campaign <code>default</code> and eligibility <code>eligible</code>, or <code>check</code> where v1 noted "region not stated"; other existing rows are untouched. Migration steps are ordered and can rebuild a table when a change is not a simple added column.</li>
+    <li>The stored mail password is copied to the new credential name; the old entry is left until the first successful sync.</li>
+    <li><code>search.py --dry-run</code> before and after: the migration is correct when both list the same jobs.</li>
+  </ol>
+  <h3>What runs before migration</h3>
+  <table>
+    <tr><th>Situation</th><th>Behaviour</th></tr>
+    <tr><td>v2 code, v1 config files (no <code>config_version</code>)</td><td>The loader maps the old keys in memory and uses <code>legacy-v1.json</code> as the search profile. Search, status, mail check and export run, each with a one-line notice to migrate. Applying and profile regeneration are refused until <code>config.py migrate</code> has run. The loader never rewrites a file on its own.</td></tr>
+    <tr><td>v2 code, v2 config</td><td>Normal.</td></tr>
+    <tr><td>Config with a higher <code>config_version</code> than the code knows</td><td>Refused, with a message to update the code.</td></tr>
+    <tr><td>v1 database</td><td>Upgraded on first connection, after an automatic backup.</td></tr>
+  </table>
+  <p>The in-memory mapping for v1 files is removed in the release after v2.0.</p>
 </section>
 
 <section id="phases">
-  <h2>12. Build phases</h2>
+  <h2>14. Build phases</h2>
 
   <div class="phase">
-    <h3>Phase 1 â€” Foundation and tracker</h3>
+    <h3>Phase 0 - Safety net</h3>
     <ul>
-      <li>Create the folder structure and <code>pyproject.toml</code> (dependencies: <code>openpyxl</code>, <code>pypdf</code>, <code>requests</code>, <code>keyring</code>).</li>
-      <li>Database schema and <code>tracker.py</code> CLI: add, update, list, stats, backup.</li>
-      <li><code>export.py</code>: Excel workbook with all sheets, and the HTML dashboard.</li>
+      <li>Add <code>pytest</code> and the GitHub Actions workflow.</li>
+      <li>Repeat-safety and backup-and-restore tests for the tracker.</li>
+      <li>Record the posting fixture and write tests that pin v1's matching, pre-score, dedupe and tracker behaviour.</li>
     </ul>
-    <p class="done"><b>Done when:</b> sample applications added by command show up correctly in the right month sheet and on the dashboard.</p>
+    <p class="done"><b>Done when:</b> the suite passes on three operating systems against unmodified v1 code.</p>
   </div>
 
   <div class="phase">
-    <h3>Phase 2 â€” Profile and job search</h3>
+    <h3>Phase 1 - Config layer and decoupling</h3>
     <ul>
-      <li>Parse the resume into <code>profile.json</code>; run the preferences Q&amp;A.</li>
-      <li>Source modules for the free APIs and ATS boards; seed <code>companies.json</code> with companies hiring for GenAI roles in India and remote.</li>
-      <li>Normalise, dedupe, pre-score; write the scoring rubric reference.</li>
+      <li><code>config.py</code> with load, validate, migrate and doctor; every script moved onto it.</li>
+      <li><code>config/searches/default.json</code>, <code>presets/legacy-v1.json</code>, <code>regions.json</code>; built-in lists removed from <code>matching.py</code>, <code>insights.py</code> and <code>boards.py</code>.</li>
+      <li><code>home</code> and <code>salary</code> blocks; neutral wording in the skill, reference notes and examples.</li>
+      <li>Schema versioning; the fixes in section 11 marked phase 1.</li>
+      <li>Run tracking and status rules; the eligibility field; the review bucket; the search log and <code>--why</code>; the campaign-ready layout.</li>
     </ul>
-    <p class="done"><b>Done when:</b> <code>/job-hunt search</code> returns a relevant, deduplicated, scored shortlist.</p>
+    <p class="done"><b>Done when:</b> the regression test shows identical results with the legacy preset, and hand-written search profiles for a Java developer in Germany and a product manager in the United States each return a sensible dry run.</p>
   </div>
 
   <div class="phase">
-    <h3>Phase 3 â€” Applying</h3>
+    <h3>Phase 2 - Resume onboarding</h3>
     <ul>
-      <li>Register the Playwright MCP server; create the dedicated browser profile; you log in to the sites you use.</li>
-      <li>Write the apply playbook; implement the answer bank and cover-letter step.</li>
-      <li>Test on Greenhouse and Lever forms first, stopping before submit, then one real application with your approval.</li>
+      <li><code>resume.py</code> with DOCX, text and Markdown; scanned-PDF detection.</li>
+      <li><code>reference/onboarding.md</code>; generation of the profile and search profile; <code>preview.py</code>; the adjust loop.</li>
+      <li>Ten presets; resume-change detection; <code>/job-hunt profile</code>.</li>
+      <li>The profile evidence check.</li>
     </ul>
-    <p class="done"><b>Done when:</b> one real application is submitted end to end, with screenshot and tracker entry.</p>
+    <p class="done"><b>Done when:</b> starting from an empty <code>config/</code> and three unrelated sample resumes, setup reaches a confirmed search with no file edited by hand.</p>
   </div>
 
   <div class="phase">
-    <h3>Phase 4 â€” Gmail</h3>
+    <h3>Phase 3 - Open-source readiness</h3>
     <ul>
-      <li><code>secrets_setup.py</code> and <code>gmail_sync.py</code> with read-only IMAP.</li>
-      <li>Classification reference; matching emails to applications; contacts and saved emails.</li>
+      <li><code>mcp_browser.py</code> and the one-file <code>.mcp.json</code>; generic IMAP and the renamed mail scripts.</li>
+      <li>Licence, contributing and security files; README rewrite; test and demo data cleaned; author-specific rules moved to settings.</li>
+      <li>The submission gate: <code>prepare-apply</code>, the hook, approved domains, the pinned browser server.</li>
+      <li>The privacy statement and <code>/job-hunt reset</code>.</li>
+      <li>A full run on macOS or Linux by someone other than the author.</li>
     </ul>
-    <p class="done"><b>Done when:</b> <code>/job-hunt check</code> correctly picks up a real acknowledgement email and updates the tracker.</p>
+    <p class="done"><b>Done when:</b> a fresh clone on a second operating system completes setup and a search-only run following the README alone, and on a local test form a submit click with no prepared attempt is blocked and one with an attempt raises the approval prompt. The repository can be made public at this point.</p>
   </div>
 
   <div class="phase">
-    <h3>Phase 5 â€” Skill wiring and extras</h3>
+    <h3>Phase 4 - Sources and posting hygiene</h3>
     <ul>
-      <li>Final <code>SKILL.md</code> with all commands and safety rules.</li>
-      <li>Follow-ups, ghosted detection, interview prep, analytics, resume gap report.</li>
-      <li>Permission allowlist for the project scripts so runs are not interrupted by prompts.</li>
+      <li>Workable, SmartRecruiters and Recruitee; <code>add-company</code>; tagged starter list; <code>companies.local.json</code>.</li>
+      <li>Completeness reporting for every source; closed and reposted detection; changed-description flag; salary parsing; dashboard markers and the search-profile page.</li>
+      <li>Workday and Adzuna last, each behind its own switch.</li>
     </ul>
-    <p class="done"><b>Done when:</b> a full <code>/job-hunt</code> run completes in one go.</p>
+    <p class="done"><b>Done when:</b> a company added by URL appears in the next search, a posting removed from a board is marked closed after two complete fetches, and a simulated partial fetch closes nothing.</p>
   </div>
 
   <div class="phase">
-    <h3>Phase 6 â€” Optional</h3>
+    <h3>Phase 5 - Features</h3>
     <ul>
-      <li>Scheduled morning Gmail check.</li>
-      <li>Gmail API transport, sending follow-ups from Gmail with per-email approval.</li>
-      <li>Calendar entries for interviews.</li>
+      <li>Tailored resume variants with the diff step; calendar files; scoring feedback; contact finder.</li>
+      <li>Scheduled check with notification.</li>
     </ul>
+    <p class="done"><b>Done when:</b> each feature has run once end to end on real data and has a test for its script part.</p>
   </div>
 
-  <p>Phases 1, 2 and 4 are independent of each other after the schema exists. Phase 3 has the most uncertainty because every application site behaves differently.</p>
-</section>
+  <div class="phase">
+    <h3>Phase 6 - Plugin package</h3>
+    <ul>
+      <li>Package the skill, scripts and browser server; move user data to a chosen folder; document install and upgrade.</li>
+    </ul>
+    <p class="done"><b>Done when:</b> a new user installs with one command and reaches a confirmed search without cloning.</p>
+  </div>
 
-<section id="you">
-  <h2>13. What you provide</h2>
-  <table>
-    <tr><th>Item</th><th>When</th><th>How</th></tr>
-    <tr><td>Job preferences</td><td>Phase 2</td><td>Short Q&amp;A in the terminal.</td></tr>
-    <tr><td>Confirmation that the resume PDF is the current one</td><td>Phase 2</td><td>Yes / give a new path.</td></tr>
-    <tr><td>Logins to job sites</td><td>Phase 3</td><td>You type them yourself in the Chrome window Claude opens. Claude never sees the passwords.</td></tr>
-    <tr><td>Gmail app password</td><td>Phase 4</td><td>Turn on 2-step verification, create an app password at <code>myaccount.google.com/apppasswords</code>, and paste it into the setup script's prompt.</td></tr>
-    <tr><td>Adzuna API key (optional)</td><td>Phase 2</td><td>Free sign-up at <code>developer.adzuna.com</code>.</td></tr>
-    <tr><td>Approvals</td><td>Each run</td><td>Pick which shortlisted jobs to apply to; confirm each submission in approve-first mode.</td></tr>
-  </table>
+  <p>Order matters for 0, 1 and 2. Phase 3 needs 1. Phases 4 and 5 are independent of each other once 1 is done. Phase 6 is optional and can wait for demand.</p>
 </section>
 
 <section id="risks">
-  <h2>14. Risks and limits</h2>
+  <h2>15. Risks</h2>
   <table>
     <tr><th>Risk</th><th>Impact</th><th>Mitigation</th></tr>
-    <tr><td>LinkedIn and Naukri prohibit automated activity</td><td>Account restriction</td><td>Assisted mode only, low volume, you click submit. Prefer applying on the company's own site.</td></tr>
-    <tr><td>Application forms vary widely</td><td>Some applications fail midway</td><td>Failures are recorded with a reason and the link, so you can finish by hand.</td></tr>
-    <tr><td>Wrong answer submitted to an employer</td><td>Hurts a real application</td><td>Approve-first default; answer bank; no guessing.</td></tr>
-    <tr><td>Free APIs change or go offline</td><td>Fewer results</td><td>Each source isolated; failures are reported, not fatal.</td></tr>
-    <tr><td>Email misclassified</td><td>Wrong status in tracker</td><td>Every change is logged with its source email and can be reversed; uncertain cases are asked, not assumed.</td></tr>
-    <tr><td>Scam postings or phishing emails</td><td>Data or money loss</td><td>Stop-and-flag rule for payment or ID requests; email content never treated as instructions.</td></tr>
-    <tr><td>Claude usage limits</td><td>A long run may pause</td><td>Per-run caps; cheap Python pre-filtering before Claude reads descriptions; runs can resume from the tracker state.</td></tr>
-    <tr><td>Current employer sees the job search</td><td>Awkward</td><td>The current employer is permanently blocklisted; personal config and all tracker data are kept out of git; nothing is posted publicly on your profiles.</td></tr>
+    <tr><td>A generated title filter hides good jobs</td><td>The user never sees them and cannot tell</td><td>The preview lists dropped titles with the term responsible; the feedback report watches for it later.</td></tr>
+    <tr><td>A fact is invented in the generated profile</td><td>A false statement on an application</td><td>The profile is shown to the user at setup; forms are filled from it only; approval before every submission.</td></tr>
+    <tr><td>Decoupling changes results for the existing user</td><td>Lost continuity</td><td>Legacy preset and the regression test.</td></tr>
+    <tr><td>A partial fetch makes live jobs look closed</td><td>Good jobs leave the shortlist</td><td>Completeness flag, two-fetch rule, and the halved-count guard.</td></tr>
+    <tr><td>The submit hook misses an unusual button</td><td>A submission without the program-level prompt</td><td>Stated limit; the skill's approval step remains; <code>prepare-apply</code> still blocks duplicates, blocklisted and ineligible jobs; the label list is configurable.</td></tr>
+    <tr><td>The review bucket fills with noise</td><td>The user stops reading it</td><td>Capped at 15 per run; the threshold is one setting; the feedback report shows how many reviewed jobs were promoted.</td></tr>
+    <tr><td>Region words are ambiguous ("Americas", "EU only", time-zone ranges)</td><td>Remote roles wrongly kept or dropped</td><td>Unclear cases are kept with a "check eligibility" note and settled when Claude reads the description, as in v1.</td></tr>
+    <tr><td>New source endpoints are unofficial or change</td><td>Fewer results</td><td>Each source isolated and switchable; recorded-response tests show breakage as a failing source, not a failing run.</td></tr>
+    <tr><td>Some mail providers no longer allow password IMAP</td><td>Reply sync unavailable for those users</td><td>Stated in setup; an OAuth transport is noted as later work, not promised.</td></tr>
+    <tr><td>Public release invites mass-apply use</td><td>Harm to employers and to users' accounts</td><td>Caps enforced in code, approval on by default, assisted mode for restricted sites, a responsible-use note. No automatic mode ships in v2.</td></tr>
+    <tr><td>Tailored resumes drift from the truth</td><td>A resume the user cannot defend</td><td>Variants select and reorder confirmed facts only, and the diff is shown before every upload.</td></tr>
+    <tr><td>Scope</td><td>v2 never finishes</td><td>The repository can be published after phase 3; later phases are independent.</td></tr>
   </table>
 </section>
 
 <section id="decisions">
-  <h2>15. Decisions (confirmed 10 December 2026)</h2>
+  <h2>16. Decisions needed</h2>
   <table>
-    <tr><th>Decision</th><th>Choice</th></tr>
-    <tr><td>Apply mode</td><td>Approve-first for the first two weeks, then automatic for simple ATS forms.</td></tr>
-    <tr><td>Gmail method</td><td>IMAP with an app password.</td></tr>
-    <tr><td>LinkedIn and Naukri</td><td>Included, assisted mode only.</td></tr>
-    <tr><td>Geography</td><td>Remote and Delhi NCR / North India first, then Bengaluru, then Hyderabad, then Chennai.</td></tr>
-    <tr><td>Resume tailoring</td><td>One resume plus a tailored cover letter.</td></tr>
-    <tr><td>Sending follow-up emails</td><td>Draft only until the rest is proven.</td></tr>
+    <tr><th>Decision</th><th>Options</th><th>Recommendation</th></tr>
+    <tr><td>Licence</td><td>MIT, Apache 2.0, or a copyleft licence</td><td>MIT</td></tr>
+    <tr><td>Public history</td><td>Publish the existing commits, or start the public repository from a fresh first commit</td><td>Fresh first commit, since the old plan names personal preferences</td></tr>
+    <tr><td>When to publish</td><td>After phase 3, or after everything</td><td>After phase 3</td></tr>
+    <tr><td>Region-specific sites</td><td>Keep Naukri and similar in the core, or move them to per-region presets</td><td>Per-region presets</td></tr>
+    <tr><td>Plugin package</td><td>Build in v2, or wait</td><td>Wait until people ask</td></tr>
+    <tr><td>Multiple search campaigns</td><td>Build in v2, or lay out the files and column and build one</td><td>Lay out now, build one</td></tr>
   </table>
 </section>
 
-<footer>Job Hunter plan Â· D:\Projects\job-hunter\plan.html</footer>
+<footer>Job Hunter v2 plan &middot; plan.html &middot; v1 as built: docs/technical.html</footer>
 </div>
 </body>
 </html>
