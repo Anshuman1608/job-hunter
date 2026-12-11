@@ -7,10 +7,12 @@ Run from the project folder:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import sys
 from pathlib import Path
 
+import config
 import db
 
 
@@ -30,13 +32,20 @@ def get_app(con, app_id: int) -> dict:
 
 
 def change_status(con, app_id: int, new_status: str, reason: str | None,
-                  email_id: int | None = None, when: str | None = None) -> dict:
+                  email_id: int | None = None, when: str | None = None, force: bool = False) -> dict:
     if new_status not in db.STATUSES:
         raise TrackerError(f"Unknown status '{new_status}'. Valid: {', '.join(db.STATUSES)}.")
     app = get_app(con, app_id)
     when = when or db.now()
     if app["status"] == new_status:
         return {"app_id": app_id, "status": new_status, "changed": False}
+    problem = db.transition_problem(app["status"], new_status)
+    if problem:
+        if not force:
+            raise TrackerError(f"Not changed: {problem}. If this is a correction, repeat with --force and a --reason.")
+        if not reason:
+            raise TrackerError("--force needs a --reason saying why the status is being corrected.")
+        reason = f"[forced] {reason}"
     con.execute("UPDATE applications SET status = ?, status_updated_at = ? WHERE id = ?",
                 (new_status, when, app_id))
     con.execute("INSERT INTO status_history (application_id, old_status, new_status, changed_at, reason, email_id) "
@@ -75,19 +84,28 @@ def cmd_add_job(con, a):
 
 
 def cmd_score_job(con, a):
-    n = con.execute("UPDATE jobs SET match_score = ?, match_notes = COALESCE(?, match_notes) WHERE id = ?",
-                    (a.score, a.match_notes, a.job_id)).rowcount
+    if a.eligibility == "ineligible" and not a.eligibility_reason:
+        raise TrackerError("--eligibility ineligible needs an --eligibility-reason.")
+    n = con.execute("UPDATE jobs SET match_score = ?, match_notes = COALESCE(?, match_notes), "
+                    "eligibility = COALESCE(?, eligibility), "
+                    "eligibility_reason = CASE WHEN ? IS NULL THEN eligibility_reason ELSE ? END WHERE id = ?",
+                    (a.score, a.match_notes, a.eligibility, a.eligibility, a.eligibility_reason, a.job_id)).rowcount
     if not n:
         raise TrackerError(f"No job with id {a.job_id}.")
-    return {"job_id": a.job_id, "match_score": a.score}
+    job = con.execute("SELECT eligibility, eligibility_reason FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
+    return {"job_id": a.job_id, "match_score": a.score, "eligibility": job["eligibility"],
+            "eligibility_reason": job["eligibility_reason"]}
 
 
 def cmd_decide_job(con, a):
-    job = con.execute("SELECT decision FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
+    job = con.execute("SELECT decision, eligibility, eligibility_reason FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
     if not job:
         raise TrackerError(f"No job with id {a.job_id}.")
     if job["decision"] == "applied":
         raise TrackerError("That job already has an application; change the application status instead.")
+    if a.decision == "shortlisted" and job["eligibility"] == "ineligible":
+        raise TrackerError(f"That job is marked ineligible ({job['eligibility_reason']}), so it cannot be "
+                           "shortlisted whatever its score. Change the eligibility first if that is wrong.")
     con.execute("UPDATE jobs SET decision = ?, skip_reason = ? WHERE id = ?",
                 (a.decision, a.reason if a.decision == "skipped" else None, a.job_id))
     return {"job_id": a.job_id, "decision": a.decision}
@@ -103,8 +121,11 @@ def cmd_jobs(con, a):
         where.append("match_score IS NULL")
     if a.max_tier is not None:
         where.append("location_tier <= ?"); params.append(a.max_tier)
+    if a.campaign:
+        where.append("campaign = ?"); params.append(a.campaign)
     sql = ("SELECT id AS job_id, company, title, location, location_tier, source, posted_date, salary, "
-           "pre_score, match_score, match_notes, decision, skip_reason, url FROM jobs")
+           "pre_score, match_score, match_notes, eligibility, eligibility_reason, decision, skip_reason, "
+           "campaign, url FROM jobs")
     if where:
         sql += " WHERE " + " AND ".join(where)
     sql += " ORDER BY COALESCE(match_score, pre_score) DESC, location_tier, first_seen DESC LIMIT ?"
@@ -120,6 +141,32 @@ def cmd_job(con, a):
     return job
 
 
+def running_run(con):
+    return con.execute("SELECT id, type, started_at FROM runs WHERE status = 'running' ORDER BY id DESC LIMIT 1").fetchone()
+
+
+def check_run_cap(con, a, when: str) -> None:
+    """Refuse an application beyond max_applications_per_run.
+
+    Counted since the start of the run in progress, or over the last six hours when no run
+    was started. Applications the user made themselves (--method manual, or dated another
+    day) are records of the past and are not limited.
+    """
+    if a.status != "applied" or a.override_cap or (a.method or "").lower() == "manual" or when[:10] != db.now()[:10]:
+        return
+    cap = config.load_optional().prefs.get("max_applications_per_run")
+    if not cap:
+        return
+    run = running_run(con)
+    since = run["started_at"] if run else (dt.datetime.now() - dt.timedelta(hours=6)).strftime("%Y-%m-%d %H:%M:%S")
+    done = con.execute("SELECT COUNT(*) FROM applications WHERE status != 'apply_failed' AND applied_at >= ? "
+                       "AND lower(COALESCE(method, '')) != 'manual'", (since,)).fetchone()[0]
+    if done >= cap:
+        scope = f"run {run['id']}" if run else "the last six hours"
+        raise TrackerError(f"Not recorded: {done} applications already made in {scope}, and "
+                           f"max_applications_per_run is {cap}. Use --override-cap only if the user asked for more.")
+
+
 def cmd_apply(con, a):
     job = con.execute("SELECT * FROM jobs WHERE id = ?", (a.job_id,)).fetchone()
     if not job:
@@ -128,6 +175,7 @@ def cmd_apply(con, a):
     existing = con.execute("SELECT id, status FROM applications WHERE job_id = ?", (a.job_id,)).fetchone()
     if existing and existing["status"] != "apply_failed":
         raise TrackerError(f"Already applied to this job (application {existing['id']}, status {existing['status']}).")
+    check_run_cap(con, a, when)
     if existing:  # retry after a failed attempt
         con.execute("UPDATE applications SET applied_at = ?, method = COALESCE(?, method), "
                     "resume_file = COALESCE(?, resume_file), cover_letter_file = COALESCE(?, cover_letter_file), "
@@ -150,7 +198,7 @@ def cmd_apply(con, a):
 
 
 def cmd_set_status(con, a):
-    return change_status(con, a.app_id, a.status, a.reason, a.email_id, db.parse_when(a.when))
+    return change_status(con, a.app_id, a.status, a.reason, a.email_id, db.parse_when(a.when), force=a.force)
 
 
 def cmd_set_next(con, a):
@@ -276,7 +324,11 @@ def cmd_stats(con, a):
 
 
 def cmd_due(con, a):
-    items = db.due_items(con, a.followup_days, a.ghost_days)
+    prefs = config.load_optional().prefs       # the same thresholds the dashboard uses
+    followup = a.followup_days if a.followup_days is not None else prefs["followup_after_days"]
+    ghost = a.ghost_days if a.ghost_days is not None else prefs["ghosted_after_days"]
+    items = db.due_items(con, followup, ghost)
+    items["thresholds"] = {"followup_after_days": followup, "ghosted_after_days": ghost}
     if a.mark_ghosted:
         items["marked_ghosted"] = [
             change_status(con, g["app_id"], "ghosted", f"no reply in {g['days_idle']} days")
@@ -288,6 +340,32 @@ def cmd_due(con, a):
     return items
 
 
+def cmd_run_start(con, a):
+    """Open a run. Runs left open by a crash or an abandoned session are closed and reported."""
+    left_open = [dict(r) for r in con.execute(
+        "SELECT id AS run_id, type, started_at, jobs_found, jobs_applied, emails_processed FROM runs "
+        "WHERE status = 'running' ORDER BY id")]
+    con.execute("UPDATE runs SET status = 'interrupted' WHERE status = 'running'")
+    cur = con.execute("INSERT INTO runs (started_at, type, status) VALUES (?, ?, 'running')", (db.now(), a.type))
+    return {"run_id": cur.lastrowid, "type": a.type, "interrupted_runs": left_open}
+
+
+def cmd_run_end(con, a):
+    run = con.execute("SELECT id, status FROM runs WHERE id = ?", (a.run_id,)).fetchone() if a.run_id else running_run(con)
+    if not run:
+        raise TrackerError("No run in progress to end." if not a.run_id else f"No run with id {a.run_id}.")
+    con.execute("UPDATE runs SET finished_at = ?, status = 'finished', jobs_found = ?, jobs_applied = ?, "
+                "emails_processed = ?, notes = ? WHERE id = ?",
+                (db.now(), a.jobs_found, a.jobs_applied, a.emails_processed, a.notes, run["id"]))
+    return {"run_id": run["id"], "status": "finished"}
+
+
+def cmd_runs(con, a):
+    return [dict(r) for r in con.execute(
+        "SELECT id AS run_id, type, status, started_at, finished_at, jobs_found, jobs_applied, emails_processed, "
+        "notes FROM runs ORDER BY id DESC LIMIT ?", (a.limit,))]
+
+
 def cmd_meta(con, a):
     if a.value is not None:
         con.execute("INSERT INTO meta (key, value) VALUES (?, ?) "
@@ -297,8 +375,15 @@ def cmd_meta(con, a):
 
 
 def cmd_log_run(con, a):
-    cur = con.execute("INSERT INTO runs (started_at, finished_at, jobs_found, jobs_applied, emails_processed, notes) "
-                      "VALUES (?,?,?,?,?,?)",
+    """Record a whole run after the fact. Ends the run in progress if run-start opened one."""
+    run = running_run(con)
+    if run:
+        con.execute("UPDATE runs SET finished_at = ?, status = 'finished', jobs_found = ?, jobs_applied = ?, "
+                    "emails_processed = ?, notes = ? WHERE id = ?",
+                    (db.now(), a.jobs_found, a.jobs_applied, a.emails_processed, a.notes, run["id"]))
+        return {"run_id": run["id"]}
+    cur = con.execute("INSERT INTO runs (started_at, finished_at, jobs_found, jobs_applied, emails_processed, notes, "
+                      "type, status) VALUES (?,?,?,?,?,?,'full','finished')",
                       (db.parse_when(a.started_at) or db.now(), db.now(), a.jobs_found, a.jobs_applied,
                        a.emails_processed, a.notes))
     return {"run_id": cur.lastrowid}
@@ -330,14 +415,18 @@ def build_parser() -> argparse.ArgumentParser:
     s = add("score-job", cmd_score_job, "set the match score of a job")
     s.add_argument("--job-id", type=int, required=True); s.add_argument("--score", type=int, required=True)
     s.add_argument("--match-notes")
+    s.add_argument("--eligibility", choices=db.ELIGIBILITY,
+                   help="can the candidate apply at all: work authorisation, region, clearance, language")
+    s.add_argument("--eligibility-reason")
 
-    s = add("decide-job", cmd_decide_job, "mark a job shortlisted, skipped or new")
+    s = add("decide-job", cmd_decide_job, "mark a job shortlisted, skipped, new or for review")
     s.add_argument("--job-id", type=int, required=True)
-    s.add_argument("--decision", choices=["new", "shortlisted", "skipped"], required=True)
+    s.add_argument("--decision", choices=["new", "review", "shortlisted", "skipped"], required=True)
     s.add_argument("--reason")
 
     s = add("jobs", cmd_jobs, "list job postings")
-    s.add_argument("--decision", choices=["new", "shortlisted", "skipped", "applied"])
+    s.add_argument("--decision", choices=db.JOB_DECISIONS)
+    s.add_argument("--campaign")
     s.add_argument("--min-score", type=int); s.add_argument("--limit", type=int, default=50)
     s.add_argument("--unscored", action="store_true", help="only jobs Claude has not scored yet")
     s.add_argument("--max-tier", type=int, help="only jobs in location tiers up to this priority")
@@ -353,12 +442,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--reason", help="why it failed, when status is apply_failed")
     s.add_argument("--resume"); s.add_argument("--cover-letter"); s.add_argument("--screenshot")
     s.add_argument("--notes")
+    s.add_argument("--override-cap", action="store_true",
+                   help="record it even past max_applications_per_run; only when the user asked for more")
 
     s = add("set-status", cmd_set_status, "change an application's status")
     s.add_argument("--app-id", type=int, required=True)
     s.add_argument("--status", required=True, choices=db.STATUSES)
     s.add_argument("--reason"); s.add_argument("--email-id", type=int)
     s.add_argument("--when", help="when the change happened; default now")
+    s.add_argument("--force", action="store_true",
+                   help="allow a backward move or a change to a closed application; needs --reason")
 
     s = add("set-next", cmd_set_next, "set or clear the next action (empty --action clears)")
     s.add_argument("--app-id", type=int, required=True)
@@ -400,8 +493,20 @@ def build_parser() -> argparse.ArgumentParser:
     add("stats", cmd_stats, "summary numbers")
 
     s = add("due", cmd_due, "interviews, next actions, follow-ups due, ghost candidates")
-    s.add_argument("--followup-days", type=int, default=7); s.add_argument("--ghost-days", type=int, default=30)
+    s.add_argument("--followup-days", type=int, help="default: followup_after_days in preferences, else 7")
+    s.add_argument("--ghost-days", type=int, help="default: ghosted_after_days in preferences, else 30")
     s.add_argument("--mark-ghosted", action="store_true")
+
+    s = add("run-start", cmd_run_start, "open a run; reports any run that was left unfinished")
+    s.add_argument("--type", choices=db.RUN_TYPES, default="full")
+
+    s = add("run-end", cmd_run_end, "close the run in progress with its counts")
+    s.add_argument("--run-id", type=int); s.add_argument("--jobs-found", type=int, default=0)
+    s.add_argument("--jobs-applied", type=int, default=0); s.add_argument("--emails-processed", type=int, default=0)
+    s.add_argument("--notes")
+
+    s = add("runs", cmd_runs, "recent runs, newest first")
+    s.add_argument("--limit", type=int, default=10)
 
     s = add("meta", cmd_meta, "get or set a stored value, e.g. last_gmail_sync")
     s.add_argument("--key", required=True); s.add_argument("--value")
@@ -420,7 +525,7 @@ def main() -> int:
     try:
         with con:
             result = args.func(con, args)
-    except (TrackerError, ValueError) as e:
+    except (TrackerError, ValueError, config.ConfigError) as e:
         out({"error": str(e)})
         return 1
     finally:

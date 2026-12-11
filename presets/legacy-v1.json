@@ -1,0 +1,631 @@
+{
+  "_note": "The search profile v1 had built into its code: an AI and Python engineer. Used when a v1 config is loaded or migrated, so results stay exactly as they were. Not a starting point for new users.",
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "gen ai",
+      "genai",
+      "generative",
+      "llm",
+      "llms",
+      "agentic",
+      "agent",
+      "agents",
+      "ai",
+      "ml",
+      "machine learning",
+      "applied ai",
+      "nlp",
+      "rag",
+      "mlops",
+      "llmops",
+      "prompt",
+      "copilot"
+    ],
+    "related": [
+      "architect",
+      "platform",
+      "forward deployed",
+      "solutions engineer",
+      "solution engineer",
+      "founding",
+      "developer tools",
+      "devtools",
+      "developer experience",
+      "developer productivity"
+    ],
+    "base": [
+      "software",
+      "backend",
+      "back-end",
+      "back end",
+      "full stack",
+      "fullstack",
+      "full-stack",
+      "python",
+      "sde",
+      "swe",
+      "member of technical staff",
+      "mts",
+      "engineer",
+      "developer"
+    ],
+    "exclude": [
+      "intern",
+      "internship",
+      "trainee",
+      "apprentice",
+      "director",
+      "vp",
+      "vice president",
+      "head of",
+      "head",
+      "principal",
+      "distinguished",
+      "fellow",
+      "manager",
+      "sales",
+      "account",
+      "recruiter",
+      "recruiting",
+      "marketing",
+      "designer",
+      "support",
+      "success",
+      "legal",
+      "counsel",
+      "finance",
+      "accountant",
+      "hr",
+      "people",
+      "writer",
+      "android",
+      "ios",
+      "mobile",
+      "hardware",
+      "firmware",
+      "embedded",
+      "electrical",
+      "mechanical",
+      "network",
+      "security",
+      "sre",
+      "site reliability",
+      "reliability",
+      "qa",
+      "quality",
+      "test",
+      "sdet",
+      "analyst",
+      "salesforce",
+      "sap",
+      "java",
+      "golang",
+      "rust",
+      "c++",
+      ".net",
+      "php",
+      "ruby",
+      "scala",
+      "devops",
+      "dba",
+      "database",
+      "research scientist",
+      "researcher",
+      "data scientist",
+      "data engineer",
+      "technician",
+      "operations",
+      "compliance",
+      "program manager",
+      "product manager",
+      "customer",
+      "partner",
+      "evangelist",
+      "advocate",
+      "trainer",
+      "tutor",
+      "annotator",
+      "linguist",
+      "policy"
+    ],
+    "labels": {
+      "strong": "AI-specific title",
+      "related": "Platform / architect title",
+      "base": "General engineering title"
+    }
+  },
+  "seniority": {
+    "target": [
+      "senior",
+      "sr",
+      "lead",
+      "ii",
+      "iii",
+      "2",
+      "3",
+      "sde2",
+      "sde3",
+      "sde-2",
+      "sde-3"
+    ],
+    "stretch": [
+      "staff"
+    ],
+    "below": []
+  },
+  "keywords": {},
+  "keyword_full_marks": 30,
+  "review_min_weight": null,
+  "vocabulary": [
+    [
+      "Python"
+    ],
+    [
+      "TypeScript"
+    ],
+    [
+      "JavaScript"
+    ],
+    [
+      "Java"
+    ],
+    [
+      "Golang"
+    ],
+    [
+      "Rust"
+    ],
+    [
+      "C++"
+    ],
+    [
+      "SQL"
+    ],
+    [
+      "React"
+    ],
+    [
+      "Next.js",
+      "nextjs"
+    ],
+    [
+      "Node.js",
+      "nodejs",
+      "node js"
+    ],
+    [
+      "Electron"
+    ],
+    [
+      "FastAPI"
+    ],
+    [
+      "Django"
+    ],
+    [
+      "Flask"
+    ],
+    [
+      "GraphQL"
+    ],
+    [
+      "REST APIs",
+      "rest api",
+      "restful"
+    ],
+    [
+      "gRPC"
+    ],
+    [
+      "Microservices"
+    ],
+    [
+      "AWS"
+    ],
+    [
+      "Azure"
+    ],
+    [
+      "GCP",
+      "google cloud"
+    ],
+    [
+      "Kubernetes",
+      "k8s"
+    ],
+    [
+      "Docker"
+    ],
+    [
+      "Terraform"
+    ],
+    [
+      "CI/CD",
+      "ci cd",
+      "continuous integration"
+    ],
+    [
+      "Linux"
+    ],
+    [
+      "Kafka"
+    ],
+    [
+      "Redis"
+    ],
+    [
+      "Airflow"
+    ],
+    [
+      "Spark"
+    ],
+    [
+      "PostgreSQL",
+      "postgres"
+    ],
+    [
+      "MongoDB"
+    ],
+    [
+      "Elasticsearch",
+      "opensearch"
+    ],
+    [
+      "Snowflake"
+    ],
+    [
+      "Databricks"
+    ],
+    [
+      "LLMs",
+      "llm",
+      "large language model",
+      "large language models"
+    ],
+    [
+      "Generative AI",
+      "genai",
+      "gen ai"
+    ],
+    [
+      "RAG",
+      "retrieval-augmented",
+      "retrieval augmented"
+    ],
+    [
+      "AI agents",
+      "agentic",
+      "agents",
+      "multi-agent"
+    ],
+    [
+      "Orchestration"
+    ],
+    [
+      "LangChain"
+    ],
+    [
+      "LangGraph"
+    ],
+    [
+      "LlamaIndex"
+    ],
+    [
+      "MCP",
+      "model context protocol"
+    ],
+    [
+      "Prompt engineering",
+      "prompting",
+      "prompt design"
+    ],
+    [
+      "Tool / function calling",
+      "tool calling",
+      "function calling"
+    ],
+    [
+      "Fine-tuning",
+      "fine tuning",
+      "finetuning",
+      "lora"
+    ],
+    [
+      "Evaluation / evals",
+      "evals",
+      "llm evaluation",
+      "evaluation frameworks"
+    ],
+    [
+      "Guardrails"
+    ],
+    [
+      "Vector databases",
+      "vector database",
+      "vector db",
+      "pinecone",
+      "weaviate",
+      "qdrant",
+      "pgvector",
+      "milvus",
+      "faiss"
+    ],
+    [
+      "Embeddings"
+    ],
+    [
+      "Semantic search"
+    ],
+    [
+      "Knowledge graphs",
+      "knowledge graph"
+    ],
+    [
+      "OpenAI API",
+      "openai"
+    ],
+    [
+      "Anthropic / Claude",
+      "anthropic",
+      "claude"
+    ],
+    [
+      "Gemini",
+      "vertex ai"
+    ],
+    [
+      "AWS Bedrock",
+      "bedrock"
+    ],
+    [
+      "Azure OpenAI"
+    ],
+    [
+      "Hugging Face",
+      "huggingface",
+      "transformers"
+    ],
+    [
+      "Open-source models",
+      "open source models",
+      "llama",
+      "mistral",
+      "self-hosted"
+    ],
+    [
+      "vLLM",
+      "ollama",
+      "tgi",
+      "triton"
+    ],
+    [
+      "Model serving / inference",
+      "model serving",
+      "inference"
+    ],
+    [
+      "PyTorch"
+    ],
+    [
+      "TensorFlow"
+    ],
+    [
+      "scikit-learn",
+      "sklearn"
+    ],
+    [
+      "MLOps"
+    ],
+    [
+      "LLMOps"
+    ],
+    [
+      "MLflow"
+    ],
+    [
+      "Machine learning",
+      "ml models"
+    ],
+    [
+      "Deep learning"
+    ],
+    [
+      "NLP",
+      "natural language processing"
+    ],
+    [
+      "Computer vision"
+    ],
+    [
+      "Speech / voice",
+      "speech",
+      "voice ai",
+      "tts",
+      "asr"
+    ],
+    [
+      "Recommendation systems",
+      "recommender"
+    ],
+    [
+      "Data pipelines",
+      "data pipeline",
+      "etl"
+    ],
+    [
+      "Observability",
+      "monitoring",
+      "tracing",
+      "opentelemetry"
+    ],
+    [
+      "Distributed systems"
+    ],
+    [
+      "System design"
+    ],
+    [
+      "Scalability",
+      "scalable systems",
+      "high-scale"
+    ],
+    [
+      "Security",
+      "secure"
+    ],
+    [
+      "Data privacy",
+      "pii",
+      "redaction",
+      "privacy"
+    ],
+    [
+      "Compliance",
+      "soc 2",
+      "gdpr",
+      "iso 27001"
+    ],
+    [
+      "Authentication / SSO",
+      "oauth",
+      "sso",
+      "saml"
+    ],
+    [
+      "Enterprise integrations",
+      "connectors",
+      "integrations"
+    ],
+    [
+      "Microsoft 365",
+      "sharepoint",
+      "office 365"
+    ],
+    [
+      "JIRA"
+    ],
+    [
+      "GitLab"
+    ],
+    [
+      "GitHub"
+    ],
+    [
+      "Salesforce"
+    ],
+    [
+      "Slack"
+    ],
+    [
+      "CLI tools",
+      "cli",
+      "command-line"
+    ],
+    [
+      "Desktop applications",
+      "desktop application",
+      "desktop app"
+    ],
+    [
+      "SDKs",
+      "sdk"
+    ],
+    [
+      "Developer tools",
+      "developer tooling",
+      "devtools",
+      "developer experience"
+    ],
+    [
+      "Plugins / extensions",
+      "plugins",
+      "plugin",
+      "extensions"
+    ],
+    [
+      "Open source"
+    ],
+    [
+      "Customer-facing work",
+      "customer-facing",
+      "customer facing",
+      "work with customers",
+      "client-facing"
+    ],
+    [
+      "Stakeholder management",
+      "stakeholders"
+    ],
+    [
+      "Mentoring",
+      "mentor"
+    ],
+    [
+      "Technical leadership",
+      "tech lead",
+      "lead a team"
+    ],
+    [
+      "Architecture",
+      "architect"
+    ],
+    [
+      "Product sense",
+      "product thinking",
+      "product mindset"
+    ],
+    [
+      "Testing",
+      "unit tests",
+      "test automation",
+      "pytest"
+    ],
+    [
+      "Agile",
+      "scrum"
+    ],
+    [
+      "Fintech / payments",
+      "fintech",
+      "payments",
+      "banking"
+    ],
+    [
+      "Startups",
+      "startup",
+      "0 to 1",
+      "zero to one"
+    ],
+    [
+      "Research papers",
+      "publications",
+      "research background"
+    ],
+    [
+      "A/B testing",
+      "experimentation"
+    ],
+    [
+      "Streaming",
+      "real-time systems",
+      "websockets"
+    ],
+    [
+      "Cost optimisation",
+      "cost optimization",
+      "token cost"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "python",
+      "ai",
+      "machine-learning",
+      "llm",
+      "react"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

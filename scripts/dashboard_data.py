@@ -36,14 +36,12 @@ def nice(ts) -> str:
     return f"{d.day} {d:%b}"
 
 
-def build_payload(con, prefs: dict, stats: dict, due: dict) -> dict:
+def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict) -> dict:
     today = db.today()
     min_match = prefs.get("min_match_score", 70)
     tiers = sorted((prefs.get("locations") or {}).get("tiers", []), key=lambda t: t["priority"])
     tier_label = {t["priority"]: t["label"] for t in tiers}
 
-    profile_path = db.ROOT / "config" / "profile.json"
-    profile = json.loads(profile_path.read_text(encoding="utf-8")) if profile_path.exists() else {}
     name = (profile.get("name") or "").strip()
     meta_row = lambda k: (con.execute("SELECT value FROM meta WHERE key = ?", (k,)).fetchone() or [None])[0]
 

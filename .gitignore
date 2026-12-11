@@ -4,6 +4,8 @@ browser-profile/
 config/*.json
 !config/*.example.json
 !config/companies.json
+config/searches/*.json
+!config/searches/*.example.json
 
 # Secrets
 .env

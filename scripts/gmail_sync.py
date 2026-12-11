@@ -23,7 +23,7 @@ import sys
 from email.utils import getaddresses, parsedate_to_datetime
 
 import db
-from secrets_setup import IMAP_HOST, get_password, gmail_address
+from secrets_setup import get_password, gmail_address, imap_host
 from sources.common import strip_html
 
 EMAILS = db.DATA / "emails"
@@ -172,7 +172,7 @@ def main() -> int:
         companies = company_index(con)
         known_ids = {r[0] for r in con.execute("SELECT gmail_message_id FROM emails")}
         try:
-            imap = imaplib.IMAP4_SSL(IMAP_HOST, 993, timeout=60)
+            imap = imaplib.IMAP4_SSL(imap_host(), 993, timeout=60)
             imap.login(address, secret)
         except (imaplib.IMAP4.error, OSError) as e:
             print(json.dumps({"error": f"Gmail login failed: {e}"}))

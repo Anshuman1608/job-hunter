@@ -11,6 +11,10 @@
       "Bash(uv run python scripts/gmail_sync.py)",
       "Bash(uv run python scripts/profile.py)",
       "Bash(uv run python scripts/secrets_setup.py check)",
+      "Bash(uv run python scripts/config.py validate *)",
+      "Bash(uv run python scripts/config.py validate)",
+      "Bash(uv run python scripts/config.py doctor)",
+      "Bash(uv run python scripts/config.py regions *)",
       "PowerShell(uv run python scripts/tracker.py *)",
       "PowerShell(uv run python scripts/search.py *)",
       "PowerShell(uv run python scripts/search.py)",
@@ -20,7 +24,11 @@
       "PowerShell(uv run python scripts/gmail_sync.py *)",
       "PowerShell(uv run python scripts/gmail_sync.py)",
       "PowerShell(uv run python scripts/profile.py)",
-      "PowerShell(uv run python scripts/secrets_setup.py check)"
+      "PowerShell(uv run python scripts/secrets_setup.py check)",
+      "PowerShell(uv run python scripts/config.py validate *)",
+      "PowerShell(uv run python scripts/config.py validate)",
+      "PowerShell(uv run python scripts/config.py doctor)",
+      "PowerShell(uv run python scripts/config.py regions *)"
     ]
   }
 }

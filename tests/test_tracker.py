@@ -157,11 +157,34 @@ def test_unknown_status_is_rejected_by_the_parser(t):
     assert code == 2
 
 
-def test_v1_allows_any_status_move(t):
-    """v1 does not enforce an order. v2 will require --force for backward moves; this test changes then."""
-    t("apply", "--job-id", add_job(t))
+def test_backward_and_closed_moves_need_force(t):
+    t("apply", "--job-id", add_job(t, title="A"))
+    t("set-status", "--app-id", 1, "--status", "interview")
+    assert "earlier stage" in t("set-status", "--app-id", 1, "--status", "applied", ok=False)["error"]
+    assert t("show", "--app-id", 1)["status"] == "interview"            # nothing changed
+
+    t("set-status", "--app-id", 1, "--status", "assessment")           # same stage: allowed either way
     t("set-status", "--app-id", 1, "--status", "rejected")
-    assert t("set-status", "--app-id", 1, "--status", "applied")["changed"] is True
+    assert "closed" in t("set-status", "--app-id", 1, "--status", "offer", ok=False)["error"]
+
+    assert "needs a --reason" in t("set-status", "--app-id", 1, "--status", "offer", "--force", ok=False)["error"]
+    out = t("set-status", "--app-id", 1, "--status", "offer", "--force", "--reason", "rejection email was for another role")
+    assert out["changed"] is True
+    assert t("show", "--app-id", 1)["history"][-1]["reason"] == "[forced] rejection email was for another role"
+
+
+@pytest.mark.parametrize("old, new, allowed", [
+    ("applied", "acknowledged", True), ("applied", "interview", True), ("acknowledged", "offer", True),
+    ("assessment", "interview", True), ("interview", "assessment", True), ("offer", "accepted", True),
+    ("applied", "rejected", True), ("interview", "withdrawn", True), ("acknowledged", "ghosted", True),
+    ("ghosted", "interview", True), ("ghosted", "rejected", True), ("apply_failed", "applied", True),
+    ("acknowledged", "applied", False), ("offer", "interview", False), ("rejected", "interview", False),
+    ("withdrawn", "applied", False), ("accepted", "rejected", False), ("apply_failed", "interview", False),
+    ("applied", "apply_failed", False),
+])
+def test_status_rules(data_dir, old, new, allowed):
+    import db
+    assert (db.transition_problem(old, new) is None) is allowed
 
 
 def test_next_action_and_notes(t):
@@ -283,7 +306,9 @@ def test_due_lists_and_ghosting(t):
     assert [(a["app_id"], a["overdue"]) for a in due["next_actions"]] == [(1, True)]
     assert due["followups_due"][0]["days_idle"] == 10
 
-    custom = t("due", "--followup-days", 2, "--ghost-days", 11)        # thresholds come from the flags
+    assert due["thresholds"] == {"followup_after_days": 7, "ghosted_after_days": 30}
+
+    custom = t("due", "--followup-days", 2, "--ghost-days", 11)        # flags override
     assert [a["app_id"] for a in custom["followups_due"]] == [1, 2]   # newest application first
     assert [a["app_id"] for a in custom["ghost_candidates"]] == [3]
 
@@ -303,3 +328,99 @@ def test_meta_and_runs(t):
     assert t("log-run", "--started-at", "2026-12-01 09:00", "--jobs-found", 12, "--jobs-applied", 2) == {"run_id": 1}
     assert t("init")["ok"] is True
     assert t("backup")["backup"].endswith(".db")
+
+
+# ---------------------------------------------------------------- v2: config-driven behaviour
+
+@pytest.fixture
+def with_config(tmp_path):
+    """Writes a preferences.json into the test's config folder."""
+    import json
+
+    def write(**prefs):
+        folder = tmp_path / "config"
+        folder.mkdir(exist_ok=True)
+        base = {"config_version": 2, "locations": {"tiers": []}, "home": {"country": "India", "work_regions": ["india"]}}
+        (folder / "preferences.json").write_text(json.dumps({**base, **prefs}), encoding="utf-8")
+    return write
+
+
+def test_due_uses_the_thresholds_in_preferences(t, with_config):
+    """v1 ignored them here, so the run and the dashboard could disagree about what is ghosted."""
+    with_config(followup_after_days=3, ghosted_after_days=12)
+    t("apply", "--job-id", add_job(t, title="A"), "--applied-at", days_ago(5))
+    t("apply", "--job-id", add_job(t, title="B"), "--applied-at", days_ago(20))
+    due = t("due")
+    assert due["thresholds"] == {"followup_after_days": 3, "ghosted_after_days": 12}
+    assert [a["app_id"] for a in due["followups_due"]] == [1]
+    assert [a["app_id"] for a in due["ghost_candidates"]] == [2]
+
+
+def test_applications_per_run_are_capped_in_code(t, with_config):
+    with_config(max_applications_per_run=2)
+    run = t("run-start", "--type", "full")["run_id"]
+    for title in ("A", "B", "C", "D", "E"):
+        add_job(t, title=title)
+    t("apply", "--job-id", 1)
+    t("apply", "--job-id", 2)
+    refused = t("apply", "--job-id", 3, ok=False)["error"]
+    assert f"run {run}" in refused and "max_applications_per_run is 2" in refused
+    assert t("job", "--job-id", 3)["decision"] == "new"
+
+    # not limited: a failed attempt, something the user did themselves, something dated another day
+    t("apply", "--job-id", 3, "--status", "apply_failed", "--reason", "captcha")
+    t("apply", "--job-id", 4, "--method", "manual")
+    t("apply", "--job-id", 5, "--applied-at", days_ago(1))
+    # and the user can ask for more
+    assert t("apply", "--job-id", 3, "--override-cap")["status"] == "applied"
+
+
+def test_cap_applies_without_a_started_run(t, with_config):
+    with_config(max_applications_per_run=1)
+    add_job(t, title="A"); add_job(t, title="B")
+    t("apply", "--job-id", 1)
+    assert "the last six hours" in t("apply", "--job-id", 2, ok=False)["error"]
+
+
+def test_runs_have_a_start_and_interrupted_runs_are_reported(t):
+    first = t("run-start", "--type", "search")
+    assert first == {"run_id": 1, "type": "search", "interrupted_runs": []}
+
+    second = t("run-start")                                            # the first was never ended
+    assert [r["run_id"] for r in second["interrupted_runs"]] == [1] and second["type"] == "full"
+
+    assert t("run-end", "--jobs-found", 12, "--jobs-applied", 2) == {"run_id": 2, "status": "finished"}
+    runs = {r["run_id"]: r for r in t("runs")}
+    assert (runs[1]["status"], runs[2]["status"], runs[2]["jobs_found"]) == ("interrupted", "finished", 12)
+    assert "No run in progress" in t("run-end", ok=False)["error"]
+
+    t("run-start", "--type", "check")
+    assert t("log-run", "--emails-processed", 4) == {"run_id": 3}      # log-run ends the open run
+    assert t("runs")[0]["status"] == "finished" and t("runs")[0]["emails_processed"] == 4
+
+
+def test_eligibility_is_separate_from_the_score(t):
+    job = add_job(t)
+    assert t("job", "--job-id", job)["eligibility"] == "eligible"
+    assert "needs an --eligibility-reason" in t("score-job", "--job-id", job, "--score", 91,
+                                                 "--eligibility", "ineligible", ok=False)["error"]
+    out = t("score-job", "--job-id", job, "--score", 91, "--eligibility", "ineligible",
+            "--eligibility-reason", "US work authorisation required")
+    assert (out["match_score"], out["eligibility"]) == (91, "ineligible")
+
+    refused = t("decide-job", "--job-id", job, "--decision", "shortlisted", ok=False)["error"]
+    assert "ineligible" in refused and "US work authorisation required" in refused
+    t("decide-job", "--job-id", job, "--decision", "skipped", "--reason", "not eligible")
+
+    t("score-job", "--job-id", job, "--score", 91)                     # a re-score leaves eligibility alone
+    assert t("job", "--job-id", job)["eligibility"] == "ineligible"
+    t("score-job", "--job-id", job, "--score", 91, "--eligibility", "eligible")
+    t("decide-job", "--job-id", job, "--decision", "shortlisted")
+    assert t("jobs", "--decision", "shortlisted")[0]["eligibility"] == "eligible"
+
+
+def test_review_decision(t):
+    job = add_job(t)
+    t("decide-job", "--job-id", job, "--decision", "review")
+    assert [j["job_id"] for j in t("jobs", "--decision", "review")] == [job]
+    assert t("jobs", "--campaign", "default")[0]["campaign"] == "default"

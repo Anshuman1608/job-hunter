@@ -26,6 +26,8 @@ def data_dir(tmp_path, monkeypatch) -> Path:
     """A private data folder. Scripts imported inside the test use it instead of the real one."""
     target = tmp_path / "data"
     monkeypatch.setenv("JOB_HUNTER_DATA", str(target))
+    # Never the real config: an empty folder unless the test puts files there.
+    monkeypatch.setenv("JOB_HUNTER_CONFIG", str(tmp_path / "config"))
     forget_scripts()
     yield target
     forget_scripts()

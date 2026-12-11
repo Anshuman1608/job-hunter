@@ -1,5 +1,6 @@
 {
-  "_note": "Copy to profile.json and fill in from your resume. keywords drive the cheap pre-score: weight 5 = core skill, 3 = solid skill, 1 = familiar.",
+  "_note": "Copy to profile.json. Facts from your resume only: this file is the source for everything written on a form or in a cover letter. What to search for lives in config/searches/, not here.",
+  "config_version": 2,
   "name": "Your Name",
   "email": "you@example.com",
   "phone": "",
@@ -13,9 +14,22 @@
   "current_company": "",
   "current_title": "",
   "summary": "Two or three sentences used when writing cover letters.",
+  "skills": [
+    "A skill your resume names",
+    "Another"
+  ],
   "highlights": [
     "Concrete achievement with a number",
     "Another achievement"
+  ],
+  "experience": [
+    {
+      "company": "",
+      "title": "",
+      "from": "",
+      "to": "",
+      "points": []
+    }
   ],
   "education": [
     {
@@ -25,13 +39,5 @@
     }
   ],
   "certifications": [],
-  "target_roles": [
-    "Senior Software Engineer"
-  ],
-  "keyword_full_marks": 30,
-  "_keywords_note": "Search terms used only to pre-score job descriptions. They are NOT claims about the user: never put a keyword on a form or cover letter unless it also appears in skills, highlights or the resume.",
-  "keywords": {
-    "python": 5,
-    "docker": 1
-  }
+  "languages": []
 }

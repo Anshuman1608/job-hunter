@@ -1,0 +1,90 @@
+{
+  "_note": "Made-up test persona: a Java backend developer in Germany.",
+  "config_version": 2,
+  "apply_mode": "approve_first",
+  "min_match_score": 70,
+  "max_applications_per_run": 10,
+  "max_posting_age_days": 21,
+  "followup_after_days": 7,
+  "ghosted_after_days": 30,
+  "home": {
+    "country": "Germany",
+    "country_names": [
+      "germany",
+      "deutschland"
+    ],
+    "work_regions": [
+      "germany",
+      "deutschland",
+      "worldwide",
+      "world wide",
+      "anywhere",
+      "global",
+      "international",
+      "all countries",
+      "eu",
+      "europe",
+      "european union",
+      "emea",
+      "dach"
+    ],
+    "country_only_tier": 4
+  },
+  "locations": {
+    "tiers": [
+      {
+        "priority": 1,
+        "label": "Remote",
+        "location_score": 15,
+        "match": [
+          "remote",
+          "home office",
+          "homeoffice"
+        ]
+      },
+      {
+        "priority": 2,
+        "label": "Berlin",
+        "location_score": 12,
+        "match": [
+          "berlin"
+        ]
+      },
+      {
+        "priority": 3,
+        "label": "Munich / Hamburg",
+        "location_score": 10,
+        "match": [
+          "munich",
+          "münchen",
+          "hamburg"
+        ]
+      },
+      {
+        "priority": 4,
+        "label": "Rest of Germany",
+        "location_score": 6,
+        "match": [
+          "frankfurt",
+          "cologne",
+          "köln",
+          "stuttgart",
+          "düsseldorf",
+          "leipzig",
+          "nürnberg",
+          "hannover"
+        ]
+      }
+    ]
+  },
+  "salary": {
+    "currency": "EUR",
+    "period": "year",
+    "current": null,
+    "expected": 85000
+  },
+  "company_blocklist": [],
+  "company_wishlist": [
+    "Supabase"
+  ]
+}

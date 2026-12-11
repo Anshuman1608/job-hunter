@@ -14,52 +14,12 @@ import re
 import statistics
 import sys
 
+import config
 import db
 from matching import TitleFilter
 
-CONFIG = db.ROOT / "config"
-ROLE_KIND = {3: "AI-specific title", 2: "Platform / architect title", 1: "General engineering title", 0: "Other"}
 
-# Skills and tools that job descriptions in this field name. Each entry: label, then alternative spellings.
-VOCABULARY = [
-    ("Python",), ("TypeScript",), ("JavaScript",), ("Java",), ("Golang",), ("Rust",), ("C++",), ("SQL",),
-    ("React",), ("Next.js", "nextjs"), ("Node.js", "nodejs", "node js"), ("Electron",), ("FastAPI",), ("Django",),
-    ("Flask",), ("GraphQL",), ("REST APIs", "rest api", "restful"), ("gRPC",), ("Microservices",),
-    ("AWS",), ("Azure",), ("GCP", "google cloud"), ("Kubernetes", "k8s"), ("Docker",), ("Terraform",),
-    ("CI/CD", "ci cd", "continuous integration"), ("Linux",), ("Kafka",), ("Redis",), ("Airflow",), ("Spark",),
-    ("PostgreSQL", "postgres"), ("MongoDB",), ("Elasticsearch", "opensearch"), ("Snowflake",), ("Databricks",),
-    ("LLMs", "llm", "large language model", "large language models"), ("Generative AI", "genai", "gen ai"),
-    ("RAG", "retrieval-augmented", "retrieval augmented"), ("AI agents", "agentic", "agents", "multi-agent"),
-    ("Orchestration",), ("LangChain",), ("LangGraph",), ("LlamaIndex",), ("MCP", "model context protocol"),
-    ("Prompt engineering", "prompting", "prompt design"), ("Tool / function calling", "tool calling", "function calling"),
-    ("Fine-tuning", "fine tuning", "finetuning", "lora"), ("Evaluation / evals", "evals", "llm evaluation", "evaluation frameworks"),
-    ("Guardrails",), ("Vector databases", "vector database", "vector db", "pinecone", "weaviate", "qdrant", "pgvector", "milvus", "faiss"),
-    ("Embeddings",), ("Semantic search",), ("Knowledge graphs", "knowledge graph"),
-    ("OpenAI API", "openai"), ("Anthropic / Claude", "anthropic", "claude"), ("Gemini", "vertex ai"),
-    ("AWS Bedrock", "bedrock"), ("Azure OpenAI",), ("Hugging Face", "huggingface", "transformers"),
-    ("Open-source models", "open source models", "llama", "mistral", "self-hosted"), ("vLLM", "ollama", "tgi", "triton"),
-    ("Model serving / inference", "model serving", "inference"), ("PyTorch",), ("TensorFlow",), ("scikit-learn", "sklearn"),
-    ("MLOps",), ("LLMOps",), ("MLflow",), ("Machine learning", "ml models"), ("Deep learning",), ("NLP", "natural language processing"),
-    ("Computer vision",), ("Speech / voice", "speech", "voice ai", "tts", "asr"), ("Recommendation systems", "recommender"),
-    ("Data pipelines", "data pipeline", "etl"), ("Observability", "monitoring", "tracing", "opentelemetry"),
-    ("Distributed systems",), ("System design",), ("Scalability", "scalable systems", "high-scale"),
-    ("Security", "secure"), ("Data privacy", "pii", "redaction", "privacy"), ("Compliance", "soc 2", "gdpr", "iso 27001"),
-    ("Authentication / SSO", "oauth", "sso", "saml"), ("Enterprise integrations", "connectors", "integrations"),
-    ("Microsoft 365", "sharepoint", "office 365"), ("JIRA",), ("GitLab",), ("GitHub",), ("Salesforce",), ("Slack",),
-    ("CLI tools", "cli", "command-line"), ("Desktop applications", "desktop application", "desktop app"),
-    ("SDKs", "sdk"), ("Developer tools", "developer tooling", "devtools", "developer experience"),
-    ("Plugins / extensions", "plugins", "plugin", "extensions"), ("Open source",),
-    ("Customer-facing work", "customer-facing", "customer facing", "work with customers", "client-facing"),
-    ("Stakeholder management", "stakeholders"), ("Mentoring", "mentor"), ("Technical leadership", "tech lead", "lead a team"),
-    ("Architecture", "architect"), ("Product sense", "product thinking", "product mindset"),
-    ("Testing", "unit tests", "test automation", "pytest"), ("Agile", "scrum"),
-    ("Fintech / payments", "fintech", "payments", "banking"), ("Startups", "startup", "0 to 1", "zero to one"),
-    ("Research papers", "publications", "research background"), ("A/B testing", "experimentation"),
-    ("Streaming", "real-time systems", "websockets"), ("Cost optimisation", "cost optimization", "token cost"),
-]
-
-
-def pattern(terms: tuple) -> re.Pattern:
+def pattern(terms: list) -> re.Pattern:
     body = "|".join(re.escape(t.lower()) for t in sorted(terms, key=len, reverse=True))
     return re.compile(rf"(?<![a-z0-9])(?:{body})(?![a-z0-9])")
 
@@ -68,8 +28,10 @@ def rate(part: int, whole: int) -> float | None:
     return round(100 * part / whole, 1) if whole else None
 
 
-def funnel(con, prefs: dict) -> dict:
-    titles = TitleFilter(prefs)
+def funnel(con, prefs: dict, search: dict) -> dict:
+    titles = TitleFilter(search)
+    labels = search["titles"]["labels"]
+    role_kind = {3: labels["strong"], 2: labels["related"], 1: labels["base"], 0: "Other"}
     tiers = {t["priority"]: t["label"] for t in prefs["locations"]["tiers"]}
     apps = db.applications(con, "a.status != 'apply_failed'")
     reached: dict[int, set] = {}
@@ -109,13 +71,13 @@ def funnel(con, prefs: dict) -> dict:
         "days_to_first_reply": {"median": statistics.median(waits) if waits else None, "replies_counted": len(waits)},
         "by_source": group(lambda a: a["source"] or "unknown"),
         "by_location": group(lambda a: tiers.get(tier_of.get(a["job_id"]), "not classified")),
-        "by_role_kind": group(lambda a: ROLE_KIND[titles.level(a["title"])]),
+        "by_role_kind": group(lambda a: role_kind[titles.level(a["title"])]),
         "by_match_score": group(score_band),
         "by_month": group(lambda a: a["applied_at"][:7]),
     }
 
 
-def gaps(con, prefs: dict, profile: dict) -> dict:
+def gaps(con, prefs: dict, profile: dict, search: dict) -> dict:
     min_match = prefs.get("min_match_score", 70)
     scored = [dict(r) for r in con.execute(
         "SELECT title, description FROM jobs WHERE match_score >= ? AND description != ''", (min_match,))]
@@ -131,7 +93,7 @@ def gaps(con, prefs: dict, profile: dict) -> dict:
     have = resume + "\n" + json.dumps(claims, ensure_ascii=False).lower()
 
     rows = []
-    for terms in VOCABULARY:
+    for terms in search["vocabulary"]:    # the skills worth counting in this field, from the search profile
         p = pattern(terms)
         n = sum(1 for j in scored if p.search(f"{j['title']}\n{j['description']}".lower()))
         if n:
@@ -153,15 +115,19 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Job search analytics and resume gap report")
     ap.add_argument("report", nargs="?", default="all", choices=["all", "funnel", "gaps"])
     args = ap.parse_args()
-    prefs = json.loads((CONFIG / "preferences.json").read_text(encoding="utf-8"))
-    profile = json.loads((CONFIG / "profile.json").read_text(encoding="utf-8"))
+    try:
+        cfg = config.load()
+    except config.ConfigError as e:
+        print(json.dumps({"error": str(e)}))
+        return 1
+    prefs, profile, search = cfg.prefs, cfg.profile, cfg.search
     con = db.connect()
     try:
         out = {}
         if args.report in ("all", "funnel"):
-            out["funnel"] = funnel(con, prefs)
+            out["funnel"] = funnel(con, prefs, search)
         if args.report in ("all", "gaps"):
-            out["gaps"] = gaps(con, prefs, profile)
+            out["gaps"] = gaps(con, prefs, profile, search)
     finally:
         con.close()
     print(json.dumps(out, indent=2, ensure_ascii=False))

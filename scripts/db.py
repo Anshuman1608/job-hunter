@@ -23,6 +23,35 @@ RESPONDED = ("assessment", "interview", "offer", "accepted", "rejected")
 REACHED_INTERVIEW = ("interview", "offer", "accepted")
 REACHED_OFFER = ("offer", "accepted")
 
+# Status rules. A move is allowed without --force when it goes forward, sideways within the
+# same stage, or to a side exit. Anything else (backwards, or out of a closed application)
+# needs --force and a reason, because emails arrive out of order and people correct mistakes.
+STAGE = {"applied": 0, "acknowledged": 1, "assessment": 2, "interview": 2, "offer": 3, "accepted": 4}
+CLOSED = ("rejected", "withdrawn", "accepted")
+SIDE_EXITS = ("rejected", "withdrawn", "ghosted")
+
+
+def transition_problem(old: str | None, new: str) -> str | None:
+    """Why a status change needs --force, or None when it is a normal move."""
+    if old is None or old == new:
+        return None
+    if old in CLOSED:
+        return f"the application is closed ({old})"
+    if old == "apply_failed":
+        return None if new == "applied" else "a failed application can only be retried"
+    if new == "apply_failed":
+        return "apply_failed is only for an application that was never submitted"
+    if old == "ghosted" or new in SIDE_EXITS:
+        return None                       # a late reply revives a ghosted application
+    if STAGE[new] < STAGE[old]:
+        return f"{new} is an earlier stage than {old}"
+    return None
+
+
+JOB_DECISIONS = ("new", "review", "shortlisted", "skipped", "applied")
+ELIGIBILITY = ("eligible", "check", "ineligible")
+RUN_TYPES = ("full", "search", "check", "apply", "scheduled")
+
 EMAIL_CATEGORIES = [
     "acknowledgement", "assessment", "interview", "needs_reply",
     "rejection", "offer", "recruiter_outreach", "other",
@@ -42,7 +71,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     salary TEXT,
     match_score INTEGER,
     match_notes TEXT,
-    decision TEXT NOT NULL DEFAULT 'new',      -- new | shortlisted | skipped | applied
+    decision TEXT NOT NULL DEFAULT 'new',      -- new | review | shortlisted | skipped | applied
     skip_reason TEXT,
     dedupe_key TEXT NOT NULL UNIQUE,
     first_seen TEXT NOT NULL
@@ -155,26 +184,66 @@ def dedupe_key(company: str, title: str, location: str | None) -> str:
 
 def connect() -> sqlite3.Connection:
     DATA.mkdir(parents=True, exist_ok=True)
+    existed = DB_PATH.exists() and DB_PATH.stat().st_size > 0
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(SCHEMA)
-    _migrate(con)
+    _migrate(con, existed)
     return con
 
 
-# Columns added after the first release: (table, column, type)
-ADDED_COLUMNS = [
-    ("jobs", "pre_score", "INTEGER"),       # rule-based score from search.py
-    ("jobs", "location_tier", "INTEGER"),   # priority tier from preferences.json, 1 = best
-]
-
-
-def _migrate(con) -> None:
-    for table, column, kind in ADDED_COLUMNS:
+def _add_columns(con, columns: list[tuple[str, str, str]]) -> None:
+    for table, column, kind in columns:
         have = {r["name"] for r in con.execute(f"PRAGMA table_info({table})")}
         if column not in have:
             con.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+
+
+def _step_1(con) -> None:
+    """Search results: the rule-based score and the location tier."""
+    _add_columns(con, [("jobs", "pre_score", "INTEGER"), ("jobs", "location_tier", "INTEGER")])
+
+
+def _step_2(con) -> None:
+    """v2 foundations: campaigns, eligibility apart from the score, and runs that have a start."""
+    _add_columns(con, [
+        ("jobs", "campaign", "TEXT NOT NULL DEFAULT 'default'"),
+        ("jobs", "eligibility", "TEXT NOT NULL DEFAULT 'eligible'"),
+        ("jobs", "eligibility_reason", "TEXT"),
+        ("runs", "type", "TEXT"),
+        ("runs", "status", "TEXT NOT NULL DEFAULT 'finished'"),
+    ])
+    # v1 recorded an unstated remote region as a note; carry it over as "check".
+    con.execute("UPDATE jobs SET eligibility = 'check', eligibility_reason = 'remote, region not stated' "
+                "WHERE eligibility = 'eligible' AND match_notes LIKE '%region not stated%'")
+
+
+# Ordered upgrade steps. Each must be safe to run on a database that already has its changes,
+# because databases from before schema_version existed are upgraded from step 1.
+MIGRATIONS = [_step_1, _step_2]
+SCHEMA_VERSION = len(MIGRATIONS)
+
+
+def schema_version(con) -> int:
+    row = con.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+    return int(row[0]) if row else 0
+
+
+def _migrate(con, existed: bool) -> None:
+    current = schema_version(con)
+    if current > SCHEMA_VERSION:
+        raise RuntimeError(f"This database is from a newer version (schema {current}, this code knows "
+                           f"{SCHEMA_VERSION}). Update the code before using it.")
+    if current == SCHEMA_VERSION:
+        return
+    if existed:
+        backup()                          # keep a copy of the database as it was before upgrading
+    with con:
+        for step in MIGRATIONS[current:]:
+            step(con)
+        con.execute("INSERT INTO meta (key, value) VALUES ('schema_version', ?) "
+                    "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (str(SCHEMA_VERSION),))
 
 
 def backup(keep: int = 30) -> str | None:
@@ -206,7 +275,7 @@ SELECT a.id AS app_id, a.applied_at, a.method, a.status, a.status_updated_at,
        a.resume_file, a.cover_letter_file, a.screenshot_file,
        a.next_action, a.next_action_due, a.notes,
        j.id AS job_id, j.company, j.title, j.location, j.remote, j.url, j.source,
-       j.salary, j.match_score, j.match_notes, j.posted_date
+       j.salary, j.match_score, j.match_notes, j.posted_date, j.campaign
 FROM applications a JOIN jobs j ON j.id = a.job_id
 """
 

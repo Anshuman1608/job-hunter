@@ -20,18 +20,26 @@ import sys
 
 import keyring
 
+import config
 import db
 
 SERVICE = "job-hunter-gmail"
-IMAP_HOST = "imap.gmail.com"
+DEFAULT_HOST = "imap.gmail.com"
+
+
+def mail_settings() -> dict:
+    return config.load_optional().prefs.get("mail") or {}
 
 
 def gmail_address() -> str:
-    prefs = json.loads((db.ROOT / "config" / "preferences.json").read_text(encoding="utf-8"))
-    address = (prefs.get("gmail") or {}).get("address")
+    address = mail_settings().get("address")
     if not address:
-        sys.exit("Set gmail.address in config/preferences.json first.")
+        sys.exit("Set mail.address in config/preferences.json first.")
     return address
+
+
+def imap_host() -> str:
+    return mail_settings().get("host") or DEFAULT_HOST
 
 
 def get_password(address: str) -> str | None:
@@ -48,7 +56,7 @@ def main() -> int:
         if not sys.stdin.isatty():
             sys.exit("Run this in an interactive terminal so the password can be typed at a hidden prompt.")
         secret = getpass.getpass(f"App password for {address} (input hidden): ").replace(" ", "").strip()
-        if len(secret) != 16:
+        if imap_host() == DEFAULT_HOST and len(secret) != 16:
             sys.exit("A Google app password is 16 letters. Nothing was saved.")
         keyring.set_password(SERVICE, address, secret)
         print("Saved to the system credential store. Checking login...")
@@ -60,7 +68,7 @@ def main() -> int:
             print("No password stored. Run: uv run python scripts/secrets_setup.py set")
             return 1
         try:
-            imap = imaplib.IMAP4_SSL(IMAP_HOST, 993, timeout=30)
+            imap = imaplib.IMAP4_SSL(imap_host(), 993, timeout=30)
             imap.login(address, secret)
             status, _ = imap.select("INBOX", readonly=True)
             imap.logout()

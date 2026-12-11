@@ -1,0 +1,129 @@
+{
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "product manager",
+      "product management",
+      "product lead",
+      "product owner"
+    ],
+    "related": [
+      "product",
+      "program manager"
+    ],
+    "base": [
+      "product operations",
+      "product strategy"
+    ],
+    "exclude": [
+      "engineer",
+      "engineering",
+      "developer",
+      "designer",
+      "design",
+      "marketing",
+      "sales",
+      "intern",
+      "director",
+      "vp",
+      "head",
+      "account",
+      "recruiter",
+      "support",
+      "success",
+      "analyst",
+      "counsel",
+      "legal",
+      "finance",
+      "data scientist",
+      "scientist",
+      "researcher",
+      "policy",
+      "partnerships",
+      "architect",
+      "associate",
+      "specialist",
+      "writer",
+      "security",
+      "compliance",
+      "solutions",
+      "operations"
+    ],
+    "labels": {
+      "strong": "Product manager title",
+      "related": "Product title",
+      "base": "Product-adjacent title"
+    }
+  },
+  "seniority": {
+    "target": [
+      "senior",
+      "sr",
+      "lead"
+    ],
+    "stretch": [
+      "group",
+      "principal",
+      "staff"
+    ],
+    "below": [
+      "junior"
+    ]
+  },
+  "keywords": {
+    "product management": 5,
+    "roadmap": 5,
+    "user research": 3,
+    "a/b testing": 3,
+    "sql": 3,
+    "saas": 3,
+    "b2b": 3,
+    "go-to-market": 3,
+    "stakeholders": 3,
+    "okrs": 1,
+    "llm": 1
+  },
+  "keyword_full_marks": 18,
+  "review_min_weight": 8,
+  "vocabulary": [
+    [
+      "Product management"
+    ],
+    [
+      "Roadmap"
+    ],
+    [
+      "User research"
+    ],
+    [
+      "A/B testing",
+      "experimentation"
+    ],
+    [
+      "SQL"
+    ],
+    [
+      "SaaS"
+    ],
+    [
+      "B2B"
+    ],
+    [
+      "Go-to-market"
+    ],
+    [
+      "Stakeholder management",
+      "stakeholders"
+    ],
+    [
+      "OKRs"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "product-manager"
+    ]
+  },
+  "min_pre_score": 40,
+  "max_experience_gap_years": 3
+}

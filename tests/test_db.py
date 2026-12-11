@@ -100,3 +100,35 @@ def test_backup_keeps_only_the_newest_copies(db):
     names = sorted(f.name for f in db.BACKUPS.glob("tracker-*.db"))
     assert len(names) == 3
     assert names[:2] == ["tracker-20140101-000000.db", "tracker-20150101-000000.db"]
+
+
+def test_upgrading_backs_up_first_and_records_the_version(db):
+    """A v1 database (no schema_version) is copied before it is changed, then stamped."""
+    db.DATA.mkdir(parents=True)
+    old = sqlite3.connect(db.DB_PATH)
+    old.executescript(db.SCHEMA)
+    old.execute("INSERT INTO jobs (company, title, dedupe_key, first_seen, match_notes) "
+                "VALUES ('Acme', 'Engineer', 'k', '2026-01-01', 'remote, region not stated - check eligibility')")
+    old.execute("INSERT INTO runs (started_at, finished_at) VALUES ('2026-01-01', '2026-01-01')")
+    old.commit()
+    old.close()
+
+    con = db.connect()
+    assert db.schema_version(con) == db.SCHEMA_VERSION
+    assert len(list(db.BACKUPS.glob("tracker-*.db"))) == 1
+    job = con.execute("SELECT campaign, eligibility, eligibility_reason FROM jobs").fetchone()
+    assert tuple(job) == ("default", "check", "remote, region not stated")
+    assert tuple(con.execute("SELECT type, status FROM runs").fetchone()) == (None, "finished")
+    con.close()
+
+    db.connect().close()                                   # already current: no second backup
+    assert len(list(db.BACKUPS.glob("tracker-*.db"))) == 1
+
+
+def test_a_newer_database_is_refused(db):
+    con = db.connect()
+    with con:
+        con.execute("UPDATE meta SET value = '99' WHERE key = 'schema_version'")
+    con.close()
+    with pytest.raises(RuntimeError, match="newer version"):
+        db.connect()

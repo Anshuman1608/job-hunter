@@ -8,7 +8,7 @@ An application goes to a real employer under the user's name and cannot be taken
 
 1. Read `config/profile.json`, `config/answers.json` and `config/preferences.json`.
 2. Read the job: `tracker.py job --job-id N`.
-3. Confirm the job is still allowed: not on `company_blocklist`, not already applied (`tracker.py add-job` reports duplicates), and the daily cap in `max_applications_per_run` is not reached.
+3. Confirm the job is still allowed: not on `company_blocklist`, not already applied (`tracker.py add-job` reports duplicates), not marked ineligible, and the cap in `max_applications_per_run` is not reached. The tracker enforces the cap and the duplicate check when you record the application; check first so the user's time is not wasted on a form that cannot be recorded.
 4. Check `sites` in preferences. A site marked `assisted` means you fill the form and the user clicks the final submit button themselves.
 
 ## Steps
@@ -32,7 +32,7 @@ An application goes to a real employer under the user's name and cannot be taken
 | Greenhouse, Lever, Ashby | One page, usually no login. Fill, review, submit. |
 | Workday, SuccessFactors, Taleo, iCIMS | Needs an account per company. If not logged in, ask the user to sign in or create the account in the open window, then continue. Many pages: review once at the final step. |
 | Custom company forms | Treat like Greenhouse; expect odd widgets. Use snapshots to check each field took its value. |
-| LinkedIn, Naukri (`assisted`) | Fill everything, then tell the user to check and click submit. At most a few per day. After they confirm it went through, record the application. |
+| Sites marked `assisted` in preferences, such as LinkedIn | Fill everything, then tell the user to check and click submit. At most a few per day. After they confirm it went through, record the application. |
 | Apply by email | Draft the email and cover letter into `data/documents/` and show it to the user. Do not send anything. |
 
 ## Hand over to the user, do not work around

@@ -1,0 +1,75 @@
+{
+  "_note": "Copy to default.json. A search profile: what to look for. /job-hunt setup generates it from your resume and shows you what it keeps and drops before saving. These are search terms, not claims about you.",
+  "config_version": 2,
+  "titles": {
+    "_note": "Whole-word matches on the job title. exclude always wins. A title that matches nothing is dropped, unless review_min_weight is set and its description fits.",
+    "strong": [
+      "backend engineer",
+      "platform engineer"
+    ],
+    "related": [
+      "software engineer",
+      "full stack"
+    ],
+    "base": [
+      "engineer",
+      "developer"
+    ],
+    "exclude": [
+      "intern",
+      "director",
+      "sales",
+      "designer"
+    ],
+    "labels": {
+      "strong": "Target title",
+      "related": "Adjacent title",
+      "base": "General title"
+    }
+  },
+  "seniority": {
+    "_note": "Words in a title. target scores best, stretch is a level above you, below is a level under.",
+    "target": [
+      "senior",
+      "sr"
+    ],
+    "stretch": [
+      "staff",
+      "lead"
+    ],
+    "below": [
+      "junior",
+      "associate"
+    ]
+  },
+  "_keywords_note": "Looked for in the title and description. Weight 5 = core skill, 3 = solid, 1 = familiar. keyword_full_marks is the total weight that earns all 40 skill points.",
+  "keywords": {
+    "python": 5,
+    "postgresql": 3,
+    "docker": 1
+  },
+  "keyword_full_marks": 30,
+  "review_min_weight": 15,
+  "_vocabulary_note": "Skills counted by the gap report: a name, then other spellings.",
+  "vocabulary": [
+    [
+      "Python"
+    ],
+    [
+      "PostgreSQL",
+      "postgres"
+    ],
+    [
+      "Kubernetes",
+      "k8s"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "python",
+      "backend"
+    ]
+  },
+  "min_pre_score": 45,
+  "max_experience_gap_years": 3
+}

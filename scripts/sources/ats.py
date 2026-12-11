@@ -1,7 +1,8 @@
 """Company job boards hosted on Greenhouse, Lever and Ashby. Public JSON feeds, no keys needed.
 
 Each fetcher takes a `keep(title, location, remote, region)` callback so that descriptions are
-only downloaded or kept for postings that pass the cheap title and location filters.
+only downloaded or kept for postings that pass the cheap title and location filters. It returns
+2 for a wanted title, 1 for a title no list matched (worth a look at the description), 0 to drop.
 """
 from __future__ import annotations
 
@@ -9,14 +10,20 @@ from concurrent.futures import ThreadPoolExecutor
 
 from .common import fetch_json, job, strip_html
 
+GREENHOUSE_REVIEW_LIMIT = 20
+
 
 def greenhouse(token: str, name: str, keep) -> list[dict]:
     listing = fetch_json(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs")
-    wanted = []
+    wanted, maybe = [], []
     for j in listing.get("jobs", []):
         location = (j.get("location") or {}).get("name") or ""
-        if keep(j.get("title") or "", location, False, ""):
-            wanted.append((j, location))
+        verdict = keep(j.get("title") or "", location, False, "")
+        if verdict:
+            (wanted if verdict == 2 else maybe).append((j, location))
+    # A description costs one request here, so only the newest few unmatched titles are looked at.
+    maybe.sort(key=lambda item: item[0].get("first_published") or item[0].get("updated_at") or "", reverse=True)
+    wanted += maybe[:GREENHOUSE_REVIEW_LIMIT]
 
     def detail(item):
         j, location = item

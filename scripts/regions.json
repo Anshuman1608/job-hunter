@@ -1,0 +1,556 @@
+{
+  "_note": "Words a remote posting may use for where candidates can be based. 'global' applies to every country. Setup expands a country into preferences.home.work_regions; the user can then edit that list.",
+  "global": [
+    "worldwide",
+    "world wide",
+    "anywhere",
+    "global",
+    "international",
+    "all countries"
+  ],
+  "countries": {
+    "India": {
+      "aliases": [
+        "india"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific"
+      ]
+    },
+    "United States": {
+      "aliases": [
+        "united states",
+        "usa",
+        "us",
+        "u.s.",
+        "u.s.a.",
+        "america"
+      ],
+      "regions": [
+        "north america",
+        "americas",
+        "amer"
+      ]
+    },
+    "Canada": {
+      "aliases": [
+        "canada"
+      ],
+      "regions": [
+        "north america",
+        "americas",
+        "amer"
+      ]
+    },
+    "Mexico": {
+      "aliases": [
+        "mexico"
+      ],
+      "regions": [
+        "north america",
+        "latam",
+        "latin america",
+        "americas"
+      ]
+    },
+    "Brazil": {
+      "aliases": [
+        "brazil",
+        "brasil"
+      ],
+      "regions": [
+        "latam",
+        "latin america",
+        "south america",
+        "americas"
+      ]
+    },
+    "Argentina": {
+      "aliases": [
+        "argentina"
+      ],
+      "regions": [
+        "latam",
+        "latin america",
+        "south america",
+        "americas"
+      ]
+    },
+    "Colombia": {
+      "aliases": [
+        "colombia"
+      ],
+      "regions": [
+        "latam",
+        "latin america",
+        "south america",
+        "americas"
+      ]
+    },
+    "United Kingdom": {
+      "aliases": [
+        "united kingdom",
+        "uk",
+        "u.k.",
+        "great britain",
+        "england",
+        "scotland",
+        "wales"
+      ],
+      "regions": [
+        "europe",
+        "emea"
+      ]
+    },
+    "Ireland": {
+      "aliases": [
+        "ireland"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea"
+      ]
+    },
+    "Germany": {
+      "aliases": [
+        "germany",
+        "deutschland"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "dach"
+      ]
+    },
+    "Austria": {
+      "aliases": [
+        "austria",
+        "österreich"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "dach"
+      ]
+    },
+    "Switzerland": {
+      "aliases": [
+        "switzerland",
+        "schweiz"
+      ],
+      "regions": [
+        "europe",
+        "emea",
+        "dach"
+      ]
+    },
+    "France": {
+      "aliases": [
+        "france"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea"
+      ]
+    },
+    "Netherlands": {
+      "aliases": [
+        "netherlands",
+        "the netherlands",
+        "holland"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "benelux"
+      ]
+    },
+    "Belgium": {
+      "aliases": [
+        "belgium"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "benelux"
+      ]
+    },
+    "Spain": {
+      "aliases": [
+        "spain",
+        "españa"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea"
+      ]
+    },
+    "Portugal": {
+      "aliases": [
+        "portugal"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea"
+      ]
+    },
+    "Italy": {
+      "aliases": [
+        "italy",
+        "italia"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea"
+      ]
+    },
+    "Poland": {
+      "aliases": [
+        "poland",
+        "polska"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "cee"
+      ]
+    },
+    "Czechia": {
+      "aliases": [
+        "czechia",
+        "czech republic"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "cee"
+      ]
+    },
+    "Romania": {
+      "aliases": [
+        "romania"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "cee"
+      ]
+    },
+    "Sweden": {
+      "aliases": [
+        "sweden"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "nordics"
+      ]
+    },
+    "Denmark": {
+      "aliases": [
+        "denmark"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "nordics"
+      ]
+    },
+    "Norway": {
+      "aliases": [
+        "norway"
+      ],
+      "regions": [
+        "europe",
+        "emea",
+        "nordics"
+      ]
+    },
+    "Finland": {
+      "aliases": [
+        "finland"
+      ],
+      "regions": [
+        "eu",
+        "europe",
+        "european union",
+        "emea",
+        "nordics"
+      ]
+    },
+    "Ukraine": {
+      "aliases": [
+        "ukraine"
+      ],
+      "regions": [
+        "europe",
+        "emea",
+        "cee"
+      ]
+    },
+    "Turkey": {
+      "aliases": [
+        "turkey",
+        "türkiye"
+      ],
+      "regions": [
+        "emea"
+      ]
+    },
+    "Israel": {
+      "aliases": [
+        "israel"
+      ],
+      "regions": [
+        "emea"
+      ]
+    },
+    "United Arab Emirates": {
+      "aliases": [
+        "united arab emirates",
+        "uae"
+      ],
+      "regions": [
+        "emea",
+        "middle east",
+        "mena",
+        "gcc"
+      ]
+    },
+    "Saudi Arabia": {
+      "aliases": [
+        "saudi arabia",
+        "ksa"
+      ],
+      "regions": [
+        "emea",
+        "middle east",
+        "mena",
+        "gcc"
+      ]
+    },
+    "South Africa": {
+      "aliases": [
+        "south africa"
+      ],
+      "regions": [
+        "emea",
+        "africa"
+      ]
+    },
+    "Nigeria": {
+      "aliases": [
+        "nigeria"
+      ],
+      "regions": [
+        "emea",
+        "africa"
+      ]
+    },
+    "Kenya": {
+      "aliases": [
+        "kenya"
+      ],
+      "regions": [
+        "emea",
+        "africa"
+      ]
+    },
+    "Egypt": {
+      "aliases": [
+        "egypt"
+      ],
+      "regions": [
+        "emea",
+        "africa",
+        "mena",
+        "middle east"
+      ]
+    },
+    "Pakistan": {
+      "aliases": [
+        "pakistan"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific"
+      ]
+    },
+    "Bangladesh": {
+      "aliases": [
+        "bangladesh"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific"
+      ]
+    },
+    "Sri Lanka": {
+      "aliases": [
+        "sri lanka"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific"
+      ]
+    },
+    "Singapore": {
+      "aliases": [
+        "singapore"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific",
+        "sea",
+        "southeast asia"
+      ]
+    },
+    "Malaysia": {
+      "aliases": [
+        "malaysia"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific",
+        "sea",
+        "southeast asia"
+      ]
+    },
+    "Indonesia": {
+      "aliases": [
+        "indonesia"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific",
+        "sea",
+        "southeast asia"
+      ]
+    },
+    "Philippines": {
+      "aliases": [
+        "philippines"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific",
+        "sea",
+        "southeast asia"
+      ]
+    },
+    "Vietnam": {
+      "aliases": [
+        "vietnam"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific",
+        "sea",
+        "southeast asia"
+      ]
+    },
+    "Thailand": {
+      "aliases": [
+        "thailand"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific",
+        "sea",
+        "southeast asia"
+      ]
+    },
+    "Japan": {
+      "aliases": [
+        "japan"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific"
+      ]
+    },
+    "South Korea": {
+      "aliases": [
+        "south korea",
+        "korea"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific"
+      ]
+    },
+    "China": {
+      "aliases": [
+        "china"
+      ],
+      "regions": [
+        "apac",
+        "asia",
+        "asia pacific"
+      ]
+    },
+    "Australia": {
+      "aliases": [
+        "australia"
+      ],
+      "regions": [
+        "apac",
+        "asia pacific",
+        "anz",
+        "oceania"
+      ]
+    },
+    "New Zealand": {
+      "aliases": [
+        "new zealand"
+      ],
+      "regions": [
+        "apac",
+        "asia pacific",
+        "anz",
+        "oceania"
+      ]
+    }
+  }
+}

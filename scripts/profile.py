@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
+import config
 import db
 
 
@@ -24,8 +25,7 @@ def main() -> int:
     args = ap.parse_args()
     path = args.resume
     if not path:
-        prefs = json.loads((db.ROOT / "config" / "preferences.json").read_text(encoding="utf-8"))
-        path = prefs.get("resume_path")
+        path = config.load_optional().prefs.get("resume_path")
     if not path or not Path(path).exists():
         print(json.dumps({"error": f"Resume not found: {path}"}))
         return 1
@@ -34,7 +34,7 @@ def main() -> int:
     target = db.DATA / "resume.txt"
     target.write_text(text, encoding="utf-8")
     print(json.dumps({"resume": str(path), "text_file": str(target), "characters": len(text),
-                      "profile_exists": (db.ROOT / "config" / "profile.json").exists()}, indent=2))
+                      "profile_exists": (config.config_dir() / "profile.json").exists()}, indent=2))
     return 0
 
 

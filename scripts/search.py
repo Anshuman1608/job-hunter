@@ -3,31 +3,68 @@
     uv run python scripts/search.py                 # all sources
     uv run python scripts/search.py --sources remotive,greenhouse
     uv run python scripts/search.py --dry-run       # show what would be added, store nothing
+    uv run python scripts/search.py --why "acme"    # why a company or title did not show up
 
 Prints a JSON summary. New jobs land in the tracker with decision 'new' and a pre_score;
 Claude then reads the best ones (tracker.py job --job-id N) and gives the real match score.
+Jobs whose title matched no list but whose description fits are stored as 'review'.
+
+Every posting that is discarded is written, with the reason, to data/logs/search-<time>.jsonl.
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+import config
 import db
-from matching import LocationMatcher, PreScorer, TitleFilter
+from matching import Blocklist, LocationMatcher, PreScorer, TitleFilter
 from sources.ats import ATS
 from sources.boards import BOARDS
 
-CONFIG = db.ROOT / "config"
+WISHLIST_BONUS = 5       # pre-score points for a company on company_wishlist
+REVIEW_CAP = 15          # most 'review' jobs stored per run
+LOG_DAYS = 30            # search logs older than this are deleted
 
 
-def load(name: str) -> dict:
-    path = CONFIG / name
-    if not path.exists():
-        sys.exit(f"Missing config/{name}. Copy config/{name.replace('.json', '.example.json')} and fill it in.")
-    return json.loads(path.read_text(encoding="utf-8"))
+def profile_hash(search: dict) -> str:
+    return hashlib.sha256(json.dumps(search, sort_keys=True).encode("utf-8")).hexdigest()[:12]
+
+
+def prune_logs(folder) -> None:
+    cutoff = time.time() - LOG_DAYS * 86400
+    for f in folder.glob("search-*.json*"):
+        if f.stat().st_mtime < cutoff:
+            f.unlink()
+
+
+def why(text: str) -> dict:
+    """What happened to postings whose company or title contains `text`: stored, or dropped and why."""
+    needle = text.lower()
+    con = db.connect()
+    try:
+        stored = [dict(r) for r in con.execute(
+            "SELECT id AS job_id, company, title, location, decision, skip_reason, pre_score, match_score, "
+            "eligibility, campaign, first_seen FROM jobs WHERE lower(company) LIKE ? OR lower(title) LIKE ? "
+            "ORDER BY first_seen DESC LIMIT 50", (f"%{needle}%", f"%{needle}%"))]
+    finally:
+        con.close()
+    dropped: dict[tuple, dict] = {}
+    logs = sorted((db.DATA / "logs").glob("search-*.jsonl"), reverse=True) if (db.DATA / "logs").exists() else []
+    for log in logs:                                   # newest first, so the latest decision wins
+        for line in log.read_text(encoding="utf-8").splitlines()[1:]:
+            row = json.loads(line)
+            if needle in row["company"].lower() or needle in row["title"].lower():
+                key = (row["company"], row["title"], row["location"])
+                dropped.setdefault(key, {**row, "log": log.name})
+    return {"query": text, "stored": stored, "dropped": list(dropped.values())[:50],
+            "dropped_total": len(dropped), "logs_searched": len(logs),
+            "note": f"Dropped postings come from the last {LOG_DAYS} days of search logs."}
 
 
 def main() -> int:
@@ -35,33 +72,72 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Search job sources and store new matches")
     ap.add_argument("--sources", default="all",
                     help="comma list of: " + ", ".join([*BOARDS, *ATS]) + " (default all)")
+    ap.add_argument("--campaign", default="default", help="which search profile in config/searches to use")
     ap.add_argument("--top", type=int, default=25, help="how many new jobs to list in the summary")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--why", metavar="TEXT", help="explain what happened to matching postings, then exit")
     args = ap.parse_args()
 
-    prefs, profile, companies = load("preferences.json"), load("profile.json"), load("companies.json")
-    titles, places, scorer = TitleFilter(prefs), LocationMatcher(prefs), PreScorer(profile, prefs)
-    min_pre = prefs.get("min_pre_score", 45)
-    max_age = prefs.get("max_posting_age_days", 21)
-    blocklist = [b.lower() for b in prefs.get("company_blocklist", [])]
+    if args.why:
+        print(json.dumps(why(args.why), indent=2, ensure_ascii=False))
+        return 0
+
+    try:
+        cfg = config.load(args.campaign)
+        companies = config._read(config.config_dir() / "companies.json")
+    except config.ConfigError as e:
+        sys.exit(str(e))
+    if companies is None:
+        sys.exit("Missing config/companies.json.")
+    prefs, search = cfg.prefs, cfg.search
+    titles, places = TitleFilter(search), LocationMatcher(prefs)
+    scorer = PreScorer(search, cfg.profile.get("experience_years", 0))
+    blocklist = Blocklist(prefs["company_blocklist"])
+    wishlist = Blocklist(prefs["company_wishlist"])        # same name matching, opposite meaning
+    min_pre = search["min_pre_score"]
+    review_min = search["review_min_weight"]
+    max_age = prefs["max_posting_age_days"]
     wanted = set(BOARDS) | set(ATS) if args.sources == "all" else {s.strip() for s in args.sources.split(",")}
     unknown = wanted - set(BOARDS) - set(ATS)
     if unknown:
         sys.exit(f"Unknown source(s): {', '.join(sorted(unknown))}")
 
-    def keep(title, location, remote, region) -> bool:
-        return titles.level(title) > 0 and places.classify(location, remote, region) is not None
+    log: list[dict] = []     # one record per discarded posting
+
+    def discard(j: dict, stage: str, reason: str, term: str = "") -> None:
+        log.append({"company": j.get("company", ""), "title": j.get("title", ""), "location": j.get("location", ""),
+                    "source": j.get("source", ""), "url": j.get("url", ""), "stage": stage, "reason": reason,
+                    "term": term})
+
+    def keep_for(kind: str, company: str):
+        """The cheap check a company board runs before fetching or keeping a posting.
+
+        Returns 2 for a wanted title, 1 for an unmatched title worth a look at its description,
+        0 to drop. Drops are logged here because the posting never reaches the main loop.
+        """
+        def keep(title, location, remote, region) -> int:
+            level, reason, term = titles.explain(title)
+            posting = {"company": company, "title": title, "location": location, "source": kind}
+            if not level and (reason == "excluded" or review_min is None):
+                discard(posting, "title", "TITLE_EXCLUDED" if reason == "excluded" else "TITLE_UNMATCHED", term)
+                return 0
+            if places.classify(location, remote, region) is None:
+                discard(posting, "location", "LOCATION_INELIGIBLE")
+                return 0
+            return 2 if level else 1
+        return keep
 
     # ---- fetch everything concurrently; one failing source never stops the run
     tasks = {}
     with ThreadPoolExecutor(10) as pool:
         for name, fn in BOARDS.items():
             if name in wanted:
-                tasks[pool.submit(fn)] = (name, name)
+                extra = {"tags": tuple(search["source_tags"][name])} if search["source_tags"].get(name) else {}
+                tasks[pool.submit(fn, **extra)] = (name, name)
         for kind, fn in ATS.items():
             if kind in wanted:
-                for token, display in companies.get(kind, {}).items():
-                    tasks[pool.submit(fn, token, display, keep)] = (kind, f"{kind}:{token}")
+                for token, display in (companies.get(kind) or {}).items():
+                    tasks[pool.submit(fn, token, display, keep_for(kind, display))] = (kind, f"{kind}:{token}")
         fetched: dict[str, int] = {}
         errors: list[str] = []
         raw: list[dict] = []
@@ -74,6 +150,7 @@ def main() -> int:
                 continue
             fetched[source] = fetched.get(source, 0) + len(jobs)
             raw.extend(jobs)
+    filtered_at_source = len(log)
 
     # ---- filter and pre-score
     today = dt.date.today()
@@ -84,22 +161,34 @@ def main() -> int:
     for j in raw:
         if not j["company"] or not j["title"] or not j["url"]:
             continue
-        level = titles.level(j["title"])
+        level, reason, term = titles.explain(j["title"])
+        for_review = False
         if not level:
-            drops["title"] += 1; continue
+            if reason == "excluded" or review_min is None:
+                drops["title"] += 1
+                discard(j, "title", "TITLE_EXCLUDED" if reason == "excluded" else "TITLE_UNMATCHED", term)
+                continue
+            for_review = True              # no list matched the title; the description decides below
         place = places.classify(j["location"], j["remote"], j["region"])
         if not place:
-            drops["location"] += 1; continue
-        if any(b in j["company"].lower() for b in blocklist):
-            drops["blocklist"] += 1; continue
+            drops["location"] += 1; discard(j, "location", "LOCATION_INELIGIBLE"); continue
+        if blocklist.blocks(j["company"]):
+            drops["blocklist"] += 1; discard(j, "blocklist", "COMPANY_BLOCKLISTED"); continue
         if j["source"] in BOARDS and j["posted"]:  # company boards list only live openings
             if (today - dt.date.fromisoformat(j["posted"])).days > max_age:
-                drops["too_old"] += 1; continue
+                drops["too_old"] += 1; discard(j, "age", "POSTING_TOO_OLD", j["posted"]); continue
         scored = scorer.score(j["title"], j["description"], level, place)
         if scored is None:
-            drops["experience"] += 1; continue
-        if scored["score"] < min_pre:
-            drops["low_score"] += 1; continue
+            drops["experience"] += 1; discard(j, "pre-score", "EXPERIENCE_GAP"); continue
+        if wishlist.blocks(j["company"]):
+            scored["score"] = min(100, scored["score"] + WISHLIST_BONUS)
+            scored["notes"] = "; ".join(n for n in (scored["notes"], "on your wishlist") if n)
+        if for_review:
+            if scored["weight"] < review_min:
+                drops["title"] += 1; discard(j, "title", "TITLE_UNMATCHED", f"keyword weight {scored['weight']}")
+                continue
+        elif scored["score"] < min_pre:
+            drops["low_score"] += 1; discard(j, "pre-score", "LOW_PRE_SCORE", str(scored["score"])); continue
         where = j["location"]
         if j["remote"] and j["region"] and j["region"].lower() not in where.lower():
             where = f"{where} ({j['region']})"
@@ -107,10 +196,22 @@ def main() -> int:
         # The same role is often posted once per spelling of a city; keep one per location tier.
         run_key = db.dedupe_key(j["company"], j["title"], place["label"])
         if run_key in seen:
-            drops["duplicate_in_run"] += 1; continue
+            drops["duplicate_in_run"] += 1; discard(j, "dedupe", "DUPLICATE_IN_RUN"); continue
         seen.add(run_key)
+        unclear = "region not stated" in place["note"]
         candidates.append({**j, "location": where[:200], "key": key, "pre_score": scored["score"],
-                           "tier": place["priority"], "tier_label": place["label"], "notes": scored["notes"]})
+                           "weight": scored["weight"], "tier": place["priority"], "tier_label": place["label"],
+                           "notes": scored["notes"], "decision": "review" if for_review else "new",
+                           "eligibility": "check" if unclear else "eligible",
+                           "eligibility_reason": "remote, region not stated" if unclear else None})
+
+    # ---- keep only the strongest few review jobs, so that list stays worth reading
+    reviews = sorted((c for c in candidates if c["decision"] == "review"), key=lambda c: -c["weight"])
+    for c in reviews[REVIEW_CAP:]:
+        drops["title"] += 1
+        discard(c, "title", "TITLE_UNMATCHED", "over the review limit for this run")
+    over_cap = {id(c) for c in reviews[REVIEW_CAP:]}
+    candidates = [c for c in candidates if id(c) not in over_cap]
 
     # ---- store what is new
     con = db.connect()
@@ -120,39 +221,55 @@ def main() -> int:
             for c in sorted(candidates, key=lambda c: (-c["pre_score"], c["tier"])):
                 if con.execute("SELECT 1 FROM jobs WHERE dedupe_key = ? OR url = ?", (c["key"], c["url"])).fetchone():
                     drops["already_in_tracker"] += 1
+                    discard(c, "dedupe", "ALREADY_IN_TRACKER")
                     continue
                 job_id = None
                 if not args.dry_run:
                     job_id = con.execute(
                         "INSERT INTO jobs (company, title, location, remote, url, source, description, posted_date, "
-                        "salary, match_notes, decision, dedupe_key, first_seen, pre_score, location_tier) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,'new',?,?,?,?)",
+                        "salary, match_notes, decision, dedupe_key, first_seen, pre_score, location_tier, "
+                        "campaign, eligibility, eligibility_reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (c["company"], c["title"], c["location"], int(c["remote"]), c["url"], c["source"],
-                         c["description"], c["posted"], c["salary"], c["notes"] or None, c["key"], db.now(),
-                         c["pre_score"], c["tier"])).lastrowid
+                         c["description"], c["posted"], c["salary"], c["notes"] or None, c["decision"], c["key"],
+                         db.now(), c["pre_score"], c["tier"], cfg.campaign, c["eligibility"],
+                         c["eligibility_reason"])).lastrowid
                 added.append({"job_id": job_id, "pre_score": c["pre_score"], "company": c["company"],
                               "title": c["title"], "location": c["location"], "tier": c["tier_label"],
-                              "source": c["source"], "notes": c["notes"], "url": c["url"]})
+                              "source": c["source"], "notes": c["notes"], "url": c["url"],
+                              "decision": c["decision"], "eligibility": c["eligibility"]})
     finally:
         con.close()
 
     by_tier: dict[str, int] = {}
     for a in added:
         by_tier[a["tier"]] = by_tier.get(a["tier"], 0) + 1
+    new = [a for a in added if a["decision"] == "new"]
     summary = {
         "dry_run": args.dry_run,
+        "campaign": cfg.campaign,
         "fetched_by_source": dict(sorted(fetched.items())),
         "fetched_total": len(raw),
+        "filtered_at_source": filtered_at_source,
         "dropped": drops,
         "new_jobs": len(added),
+        "for_review": len(added) - len(new),
         "new_by_location": by_tier,
         "errors": errors,
-        "top": added[:args.top],
+        "config_warnings": cfg.warnings,
+        "top": new[:args.top],
+        "review": [a for a in added if a["decision"] == "review"],
     }
     logs = db.DATA / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    (logs / f"search-{dt.datetime.now():%Y%m%d-%H%M%S}.json").write_text(
+    stamp = f"{dt.datetime.now():%Y%m%d-%H%M%S}"
+    (logs / f"search-{stamp}.json").write_text(
         json.dumps({**summary, "top": added}, indent=2, ensure_ascii=False), encoding="utf-8")
+    header = {"run": stamp, "campaign": cfg.campaign, "profile_hash": profile_hash(search), "dry_run": args.dry_run,
+              "discarded": len(log)}
+    (logs / f"search-{stamp}.jsonl").write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in [header, *log]) + "\n", encoding="utf-8")
+    prune_logs(logs)
+    summary["discard_log"] = str(logs / f"search-{stamp}.jsonl")
     print(json.dumps(summary, indent=2, ensure_ascii=False))
     return 0
 

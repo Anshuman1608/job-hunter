@@ -1,0 +1,96 @@
+{
+  "_note": "Made-up test persona: a product manager in the United States.",
+  "config_version": 2,
+  "apply_mode": "approve_first",
+  "min_match_score": 70,
+  "max_applications_per_run": 10,
+  "max_posting_age_days": 21,
+  "followup_after_days": 7,
+  "ghosted_after_days": 30,
+  "home": {
+    "country": "United States",
+    "country_names": [
+      "united states",
+      "usa",
+      "us",
+      "u.s.",
+      "u.s.a.",
+      "america"
+    ],
+    "work_regions": [
+      "united states",
+      "usa",
+      "us",
+      "u.s.",
+      "u.s.a.",
+      "america",
+      "worldwide",
+      "world wide",
+      "anywhere",
+      "global",
+      "international",
+      "all countries",
+      "north america",
+      "americas",
+      "amer"
+    ],
+    "country_only_tier": 4
+  },
+  "locations": {
+    "tiers": [
+      {
+        "priority": 1,
+        "label": "Remote",
+        "location_score": 15,
+        "match": [
+          "remote",
+          "work from home"
+        ]
+      },
+      {
+        "priority": 2,
+        "label": "New York",
+        "location_score": 12,
+        "match": [
+          "new york",
+          "nyc"
+        ]
+      },
+      {
+        "priority": 3,
+        "label": "San Francisco Bay Area",
+        "location_score": 12,
+        "match": [
+          "san francisco",
+          "bay area",
+          "palo alto",
+          "mountain view",
+          "san mateo"
+        ]
+      },
+      {
+        "priority": 4,
+        "label": "Other US cities",
+        "location_score": 6,
+        "match": [
+          "seattle",
+          "boston",
+          "austin",
+          "chicago",
+          "los angeles",
+          "denver"
+        ]
+      }
+    ]
+  },
+  "salary": {
+    "currency": "USD",
+    "period": "year",
+    "current": null,
+    "expected": 180000
+  },
+  "company_blocklist": [
+    "Notion"
+  ],
+  "company_wishlist": []
+}

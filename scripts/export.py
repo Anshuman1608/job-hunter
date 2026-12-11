@@ -16,6 +16,7 @@ from openpyxl.chart import BarChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+import config
 import dashboard_data
 import db
 
@@ -95,8 +96,8 @@ def app_row(a, contacts_by_company):
 
 
 def gather(con) -> dict:
-    prefs_path = db.ROOT / "config" / "preferences.json"
-    prefs = json.loads(prefs_path.read_text(encoding="utf-8")) if prefs_path.exists() else {}
+    cfg = config.load_optional()
+    prefs = cfg.prefs
     contacts = [dict(r) for r in con.execute("SELECT * FROM contacts ORDER BY company, name")]
     by_company: dict[str, list] = {}
     for c in contacts:
@@ -163,7 +164,7 @@ def gather(con) -> dict:
     brief = build_brief(con, stats, due, open_jobs, min_match, tier_label, days)
 
     return {
-        "app": dashboard_data.build_payload(con, prefs, stats, due),
+        "app": dashboard_data.build_payload(con, prefs, cfg.profile, stats, due),
         "brief": brief,
         "pipeline": pipeline,
         "days": days,

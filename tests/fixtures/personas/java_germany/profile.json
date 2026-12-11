@@ -1,0 +1,12 @@
+{
+  "_note": "Made-up test persona.",
+  "config_version": 2,
+  "name": "Test Persona",
+  "experience_years": 7,
+  "skills": [
+    "Java",
+    "Spring Boot",
+    "Kafka",
+    "PostgreSQL"
+  ]
+}

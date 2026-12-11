@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib
 import io
+import os
 import json
 import sys
 import types
@@ -55,10 +56,10 @@ class _SyncPool:
     def __exit__(self, *exc):
         return False
 
-    def submit(self, fn, *args):
+    def submit(self, fn, *args, **kwargs):
         fut = Future()
         try:
-            fut.set_result(fn(*args))
+            fut.set_result(fn(*args, **kwargs))
         except Exception as e:  # the pipeline must see source failures as it would in a real run
             fut.set_exception(e)
         return fut
@@ -71,7 +72,7 @@ def fake_sources(postings: list[dict], failing: tuple[str, ...] = ()):
         by_source.setdefault(p["source"], []).append(p)
 
     def board(name):
-        def fetch():
+        def fetch(**options):
             if name in failing:
                 raise RuntimeError(f"{name} is down")
             return [dict(p) for p in by_source.get(name, [])]
@@ -96,6 +97,12 @@ def fake_sources(postings: list[dict], failing: tuple[str, ...] = ()):
     return boards, ats
 
 
+def golden_view(added: list[dict], golden_added: list[dict]) -> list[dict]:
+    """The stored jobs cut down to the fields the v1 result recorded, for comparison."""
+    keys = golden_added[0].keys()
+    return [{k: a[k] for k in keys} for a in added]
+
+
 def run_search(postings: list[dict], today: dt.date, *argv, config: Path = CONFIG, failing: tuple[str, ...] = ()):
     """Run search.py's real main() over recorded postings. JOB_HUNTER_DATA must already be set.
 
@@ -109,7 +116,7 @@ def run_search(postings: list[dict], today: dt.date, *argv, config: Path = CONFI
         def today(cls):
             return cls(today.year, today.month, today.day)
 
-    search.CONFIG = config
+    os.environ["JOB_HUNTER_CONFIG"] = str(config)
     search.BOARDS, search.ATS = fake_sources(postings, failing)
     search.ThreadPoolExecutor = _SyncPool
     search.as_completed = lambda tasks: list(tasks)

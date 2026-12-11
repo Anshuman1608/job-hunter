@@ -76,8 +76,6 @@ def test_export_works_with_an_empty_tracker(project):
 
 def test_insights_report(project):
     seed()
-    import insights
-    insights.CONFIG = project.ROOT / "config"
     code, out = run_cli("insights")
     assert code == 0
     funnel, gaps = out["funnel"], out["gaps"]

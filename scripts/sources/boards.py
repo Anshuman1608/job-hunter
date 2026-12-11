@@ -1,6 +1,8 @@
 """Free remote-job boards with public JSON APIs. No keys needed."""
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from .common import fetch_json, job, salary_text, strip_html
 
 
@@ -64,11 +66,12 @@ def himalayas(pages: int = 10, page_size: int = 20) -> list[dict]:
     return out
 
 
-def jobicy(tags=("python", "ai", "machine-learning", "llm", "react")) -> list[dict]:
+def jobicy(tags: tuple[str, ...] = ()) -> list[dict]:
+    """Tags come from source_tags.jobicy in the search profile; with none, the newest jobs of any kind."""
     out, seen = [], set()
-    for tag in tags:
+    for tag in tags or ("",):
         try:
-            data = fetch_json(f"https://jobicy.com/api/v2/remote-jobs?count=50&tag={tag}")
+            data = fetch_json("https://jobicy.com/api/v2/remote-jobs?count=50" + (f"&tag={quote(tag)}" if tag else ""))
         except Exception:
             continue  # an unknown tag returns an error; the others still count
         for j in data.get("jobs", []):

@@ -44,13 +44,22 @@ EXTRA_TERMS = [
 ]
 
 
+def persona():
+    """The v1 test persona, loaded the way the scripts load it."""
+    import os
+    os.environ["JOB_HUNTER_CONFIG"] = str(helpers.CONFIG)
+    import config
+    return config.load()
+
+
 def term_patterns() -> list[tuple[str, re.Pattern]]:
-    import insights
-    import matching
-    terms = {t.lower() for group in insights.VOCABULARY for t in group}
-    terms |= {t.lower() for t in matching.TITLE_STRONG + matching.TITLE_MID + matching.TITLE_BASE}
+    search = persona().search
+    terms = {t.lower() for group in search["vocabulary"] for t in group}
+    terms |= {t.lower() for key in ("strong", "related", "base") for t in search["titles"][key]}
     terms |= {t.lower() for t in EXTRA_TERMS}
-    terms |= {k.lower() for k in json.loads((helpers.CONFIG / "profile.json").read_text(encoding="utf-8"))["keywords"]}
+    terms |= {k.lower() for k in search["keywords"]}
+    for other in (helpers.FIXTURES / "personas").glob("*/searches/*.json"):   # the other test personas
+        terms |= {k.lower() for k in json.loads(other.read_text(encoding="utf-8"))["keywords"]}
     return [(t, re.compile(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])")) for t in sorted(terms)]
 
 
@@ -71,9 +80,9 @@ def fetch_all() -> list[dict]:
     from sources.ats import ATS
     from sources.boards import BOARDS
 
-    prefs = json.loads((helpers.CONFIG / "preferences.json").read_text(encoding="utf-8"))
+    cfg = persona()
     companies = json.loads((ROOT / "config" / "companies.json").read_text(encoding="utf-8"))
-    titles, places = matching.TitleFilter(prefs), matching.LocationMatcher(prefs)
+    titles, places = matching.TitleFilter(cfg.search), matching.LocationMatcher(cfg.prefs)
     rng = random.Random(SEED)
 
     def passes(title, location, remote, region):
@@ -86,7 +95,8 @@ def fetch_all() -> list[dict]:
     tasks, raw = {}, []
     with ThreadPoolExecutor(10) as pool:
         for name, fn in BOARDS.items():
-            tasks[pool.submit(fn)] = name
+            extra = {"tags": tuple(cfg.search["source_tags"][name])} if cfg.search["source_tags"].get(name) else {}
+            tasks[pool.submit(fn, **extra)] = name
         for kind in ("lever", "ashby"):
             for token, display in companies[kind].items():
                 tasks[pool.submit(ATS[kind], token, display, everything)] = f"{kind}:{token}"
@@ -104,10 +114,9 @@ def fetch_all() -> list[dict]:
 
 def record() -> int:
     import matching
-    prefs = json.loads((helpers.CONFIG / "preferences.json").read_text(encoding="utf-8"))
-    profile = json.loads((helpers.CONFIG / "profile.json").read_text(encoding="utf-8"))
-    titles, places = matching.TitleFilter(prefs), matching.LocationMatcher(prefs)
-    scorer = matching.PreScorer(profile, prefs)
+    cfg = persona()
+    titles, places = matching.TitleFilter(cfg.search), matching.LocationMatcher(cfg.prefs)
+    scorer = matching.PreScorer(cfg.search, cfg.profile.get("experience_years", 0))
     patterns = term_patterns()
 
     raw = fetch_all()
@@ -167,6 +176,8 @@ def golden() -> int:
         os.environ["JOB_HUNTER_DATA"] = str(Path(tmp) / "data")
         code, summary, added = helpers.run_search(postings, today)
     assert code == 0, summary
+    fields = ("job_id", "pre_score", "company", "title", "location", "tier", "source", "notes", "url")
+    added = [{k: a[k] for k in fields} for a in added]     # the fields the v1 result recorded
     keep = ("fetched_by_source", "fetched_total", "dropped", "new_jobs", "new_by_location", "errors")
     helpers.GOLDEN.write_text(json.dumps({"summary": {k: summary[k] for k in keep}, "added": added},
                                          indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")

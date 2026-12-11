@@ -6,7 +6,7 @@
 |---|---|---|
 | `upcoming_interviews` | Scheduled, no outcome yet | Remind the user; offer prep notes (interview-prep.md). After the date passes, ask how it went and record `interview-outcome`. |
 | `next_actions` | Something the user or you promised to do | Show overdue ones first. When done, clear with `set-next --app-id N` (empty action). |
-| `followups_due` | Waiting with no reply for `followup_after_days` | Draft a follow-up, below. |
+| `followups_due` | Waiting with no reply for `followup_after_days` in preferences | Draft a follow-up, below. |
 | `ghost_candidates` | No reply for `ghosted_after_days` | `due --mark-ghosted` sets them to ghosted. A later reply still updates them normally. |
 
 ## Drafting a follow-up

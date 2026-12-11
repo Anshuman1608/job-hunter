@@ -1,0 +1,152 @@
+{
+  "config_version": 2,
+  "titles": {
+    "strong": [
+      "java",
+      "backend",
+      "back-end",
+      "back end",
+      "kotlin",
+      "spring"
+    ],
+    "related": [
+      "software engineer",
+      "software developer",
+      "softwareentwickler",
+      "softwareentwicklerin",
+      "full stack",
+      "fullstack",
+      "platform",
+      "distributed systems"
+    ],
+    "base": [
+      "engineer",
+      "developer",
+      "entwickler",
+      "programmer"
+    ],
+    "exclude": [
+      "intern",
+      "praktikant",
+      "praktikum",
+      "werkstudent",
+      "working student",
+      "ausbildung",
+      "trainee",
+      "manager",
+      "director",
+      "head",
+      "sales",
+      "vertrieb",
+      "designer",
+      "frontend",
+      "front-end",
+      "ios",
+      "android",
+      "mobile",
+      "data scientist",
+      "qa",
+      "test",
+      "support",
+      "marketing",
+      "recruiter",
+      "devops",
+      "sre",
+      "security",
+      "embedded",
+      "sap",
+      "php",
+      ".net",
+      "c++",
+      "consultant",
+      "berater",
+      "customer",
+      "solutions",
+      "forward deployed",
+      "research",
+      "machine learning",
+      "ml",
+      "ai",
+      "hardware",
+      "electrical"
+    ],
+    "labels": {
+      "strong": "Java or backend title",
+      "related": "Software engineering title",
+      "base": "General title"
+    }
+  },
+  "seniority": {
+    "target": [
+      "senior",
+      "sr",
+      "lead"
+    ],
+    "stretch": [
+      "staff",
+      "principal"
+    ],
+    "below": [
+      "junior",
+      "associate"
+    ]
+  },
+  "keywords": {
+    "java": 5,
+    "spring": 5,
+    "spring boot": 3,
+    "kotlin": 3,
+    "kafka": 3,
+    "postgresql": 3,
+    "microservices": 3,
+    "kubernetes": 1,
+    "docker": 1,
+    "aws": 1,
+    "sql": 1
+  },
+  "keyword_full_marks": 20,
+  "review_min_weight": 8,
+  "vocabulary": [
+    [
+      "Java"
+    ],
+    [
+      "Spring",
+      "spring boot"
+    ],
+    [
+      "Kotlin"
+    ],
+    [
+      "Kafka"
+    ],
+    [
+      "PostgreSQL",
+      "postgres"
+    ],
+    [
+      "Kubernetes",
+      "k8s"
+    ],
+    [
+      "Microservices"
+    ],
+    [
+      "AWS"
+    ],
+    [
+      "Docker"
+    ],
+    [
+      "SQL"
+    ]
+  ],
+  "source_tags": {
+    "jobicy": [
+      "java",
+      "backend"
+    ]
+  },
+  "min_pre_score": 40,
+  "max_experience_gap_years": 3
+}
