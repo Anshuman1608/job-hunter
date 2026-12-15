@@ -112,11 +112,11 @@ def cmd_decide_job(con, a):
         raise TrackerError(f"No job with id {a.job_id}.")
     if job["decision"] == "applied":
         raise TrackerError("That job already has an application; change the application status instead.")
-    if a.decision == "shortlisted" and job["closed_at"]:
+    if a.decision in ("shortlisted", "approved") and job["closed_at"]:
         raise TrackerError(f"That posting closed on {job['closed_at'][:10]}: its company board no longer lists it.")
-    if a.decision == "shortlisted" and job["eligibility"] == "ineligible":
+    if a.decision in ("shortlisted", "approved") and job["eligibility"] == "ineligible":
         raise TrackerError(f"That job is marked ineligible ({job['eligibility_reason']}), so it cannot be "
-                           "shortlisted whatever its score. Change the eligibility first if that is wrong.")
+                           "shortlisted or approved whatever its score. Change the eligibility first if that is wrong.")
     con.execute("UPDATE jobs SET decision = ?, skip_reason = ? WHERE id = ?",
                 (a.decision, a.reason if a.decision == "skipped" else None, a.job_id))
     return {"job_id": a.job_id, "decision": a.decision}
@@ -218,6 +218,8 @@ def cmd_prepare_apply(con, a):
         problems.append("a scheduled run never applies; applications need the user present")
     if not job["url"]:
         problems.append("the job has no URL")
+    elif gate.off_site(prefs, gate.host_of(job["url"])):
+        problems.append(f"{gate.off_site(prefs, gate.host_of(job['url']))} is turned off in preferences (sites)")
     if not a.override_cap:
         cap = cap_problem(con)
         if cap:
@@ -235,12 +237,47 @@ def cmd_prepare_apply(con, a):
     attempt_id = con.execute(
         "INSERT INTO submission_attempts (job_id, run_id, domain, created_at, expires_at) VALUES (?,?,?,?,?)",
         (a.job_id, run["id"] if run else None, host, stamp, expires)).lastrowid
+    one_click = gate.one_click_apply(host)
+    if assisted:
+        submit = "the user clicks the final submit button themselves (assisted site)"
+    elif one_click:
+        submit = ("on this site the Apply button itself sends the application, so that click raises the "
+                  "approval prompt naming this company and role")
+    else:
+        submit = "the submit click raises an approval prompt naming this company and role"
     return {"attempt_id": attempt_id, "job_id": a.job_id, "company": job["company"], "title": job["title"],
-            "url": job["url"], "expires_at": expires,
-            "submit": "the user clicks the final submit button themselves (assisted site)" if assisted else
-                      "the submit click raises an approval prompt naming this company and role",
+            "url": job["url"], "expires_at": expires, "site_mode": (gate.site_of(prefs, host) or (None, None))[1],
+            "submit": submit,
+            "if_redirected": (f"If the posting sends you to the company's own application form, run "
+                              f"tracker.py attempt-form --attempt-id {attempt_id} --url <form address> "
+                              "before filling it, so the gate checks the right site."),
             "then": f"tracker.py apply --attempt-id {attempt_id} --method <site> ... once it is submitted, or "
                     f"tracker.py cancel-attempt --attempt-id {attempt_id} if it is not going ahead"}
+
+
+def cmd_attempt_form(con, a):
+    """The posting led to another site's form (a LinkedIn or Naukri listing that applies on the
+    company's own site): move the open attempt to that site, so the gate judges the right one."""
+    row = con.execute("SELECT s.*, j.url FROM submission_attempts s JOIN jobs j ON j.id = s.job_id "
+                      "WHERE s.id = ?", (a.attempt_id,)).fetchone()
+    if not row:
+        raise TrackerError(f"No submission attempt with id {a.attempt_id}.")
+    if row["status"] != "prepared" or row["expires_at"] <= db.now():
+        raise TrackerError(f"Attempt {a.attempt_id} is no longer open; run prepare-apply again.")
+    url = (a.url or "").strip()
+    if not url.lower().startswith(("http://", "https://")):
+        raise TrackerError("--url must be the http(s) address of the application form.")
+    host = gate.host_of(url)
+    prefs = config.load_optional().prefs
+    if gate.off_site(prefs, host):
+        raise TrackerError(f"{gate.off_site(prefs, host)} is turned off in preferences (sites).")
+    note = f"form on {host} (from {gate.host_of(row['url'])})"
+    con.execute("UPDATE submission_attempts SET domain = ?, opened_at = NULL, note = ? WHERE id = ?",
+                (host, note, a.attempt_id))
+    assisted = gate.assisted_site(prefs, host)
+    return {"attempt_id": a.attempt_id, "domain": host,
+            "submit": "the user clicks the final submit button themselves (assisted site)" if assisted else
+                      "the submit click raises an approval prompt naming this company and role"}
 
 
 def cmd_cancel_attempt(con, a):
@@ -549,9 +586,9 @@ def build_parser() -> argparse.ArgumentParser:
                    help="can the candidate apply at all: work authorisation, region, clearance, language")
     s.add_argument("--eligibility-reason")
 
-    s = add("decide-job", cmd_decide_job, "mark a job shortlisted, skipped, new or for review")
+    s = add("decide-job", cmd_decide_job, "mark a job shortlisted, approved to apply, skipped, new or for review")
     s.add_argument("--job-id", type=int, required=True)
-    s.add_argument("--decision", choices=["new", "review", "shortlisted", "skipped"], required=True)
+    s.add_argument("--decision", choices=["new", "review", "shortlisted", "approved", "skipped"], required=True)
     s.add_argument("--reason")
 
     s = add("jobs", cmd_jobs, "list job postings")
@@ -570,6 +607,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--job-id", type=int, required=True)
     s.add_argument("--override-cap", action="store_true",
                    help="go past max_applications_per_run; only when the user asked for more")
+
+    s = add("attempt-form", cmd_attempt_form,
+            "the posting sent you to another site's form: point the open attempt at that site")
+    s.add_argument("--attempt-id", type=int, required=True)
+    s.add_argument("--url", required=True, help="the address of the application form")
 
     s = add("cancel-attempt", cmd_cancel_attempt, "close a submission attempt that is not going ahead")
     s.add_argument("--attempt-id", type=int, required=True)

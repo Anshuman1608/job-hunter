@@ -9,7 +9,7 @@ An application goes to a real employer under the user's name and cannot be taken
 1. Read `config/profile.json`, `config/answers.json` and `config/preferences.json`.
 2. Read the job: `tracker.py job --job-id N`.
 3. **Prepare the application:** `tracker.py prepare-apply --job-id N`. It refuses a job that is already applied to, blocklisted, skipped, ineligible or past `max_applications_per_run`, and otherwise opens a submission attempt and returns its id. Without an attempt the browser gate refuses "Apply" and "Submit" clicks. If it refuses, tell the user why and move on; `--override-cap` is only for when the user asked for more in this conversation.
-4. Check `sites` in preferences. A site marked `assisted` means you fill the form and the user clicks the final submit button themselves; `prepare-apply` says so in its output.
+4. Check `sites` in preferences. A site marked `assisted` means you fill the form and the user clicks the final submit button themselves; a site marked `off` is refused. `prepare-apply` returns the site's mode and a `submit` line saying what the submit click will do; tell the user that before you start.
 
 An attempt lasts 30 minutes and there is one at a time. If the application will not go ahead, close it with `tracker.py cancel-attempt --attempt-id A --reason "..."`.
 
@@ -26,7 +26,7 @@ A hook checks every browser action before it runs.
 ## Steps
 
 1. **Open the posting** and take a page snapshot. If the job is closed or the page describes a different role from the one scored, record `decide-job --decision skipped --reason "posting closed"` and stop.
-2. **Find the application form.** Prefer the company's own form over a third-party "easy apply".
+2. **Find the application form.** Prefer the company's own form over a third-party "easy apply". If a job board's button takes you to the employer's own form, run `tracker.py attempt-form --attempt-id A --url <form address>` on that page so the attempt follows you there.
 3. **Write the cover letter** only if the form has a place for one. 150-220 words, plain and specific: the role, two or three highlights from the profile that match the description's main requirements, and the notice period if the form does not ask for it elsewhere. Use only facts from `profile.json`. Save it to `data/documents/cover-<job_id>-<company>.txt`.
 4. **Fill the fields** from `profile.json` and `answers.json`. Match questions to the `matches` list by meaning, not exact wording.
 5. **Upload the resume** from `data/documents/`. The browser can only read files inside the project folder. Use the user's own resume unless they approved a variant for this job (tailoring.md); then upload that file and pass it to `tracker.py apply --resume`.
@@ -44,7 +44,8 @@ A hook checks every browser action before it runs.
 | Greenhouse, Lever, Ashby | One page, usually no login. Fill, review, submit. |
 | Workday, SuccessFactors, Taleo, iCIMS | Needs an account per company. If not logged in, ask the user to sign in or create the account in the open window, then continue. Many pages: review once at the final step. |
 | Custom company forms | Treat like Greenhouse; expect odd widgets. Use snapshots to check each field took its value. |
-| Sites marked `assisted` in preferences, such as LinkedIn | Fill everything, then tell the user to check and click submit; the gate refuses that click from you. At most a few per day. After they confirm it went through, record the application. |
+| LinkedIn and Naukri | Follow [job-sites.md](job-sites.md): Easy Apply, "apply on company site", and Naukri's one-click Apply, which submits at the first click. |
+| Sites marked `assisted` in preferences (LinkedIn by default) | Fill everything, then tell the user to check and click submit; the gate refuses that click from you. At most a few per day. After they confirm it went through, record the application. |
 | Apply by email | Draft the email and cover letter into `data/documents/` and show it to the user. Do not send anything. |
 
 ## Hand over to the user, do not work around

@@ -99,7 +99,7 @@ def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict, searc
             "closed": day(r["closed_at"]) or "", "changed": bool(r["changed_since_scored"]),
             "reposted": bool(r["repost_of"]) or "reposted" in (r["match_notes"] or ""),
         })
-    open_jobs = [j for j in jobs if j["decision"] in ("new", "shortlisted") and not j["closed"]]
+    open_jobs = [j for j in jobs if j["decision"] in ("new", "shortlisted", "approved") and not j["closed"]]
     by_pref = lambda j: (j["tier"], -(j["score"] or 0))
     ready = sorted([j for j in open_jobs if j["evaluated"] and (j["score"] or 0) >= min_match], key=by_pref)
     unread = sorted([j for j in open_jobs if not j["evaluated"]], key=by_pref)
@@ -123,7 +123,7 @@ def build_payload(con, prefs: dict, profile: dict, stats: dict, due: dict, searc
 
     # ---------------------------------------------------------- pipeline (each stage is a subset of the one before)
     found = con.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
-    shortlisted = con.execute("SELECT COUNT(*) FROM jobs WHERE decision IN ('shortlisted', 'applied')").fetchone()[0]
+    shortlisted = con.execute("SELECT COUNT(*) FROM jobs WHERE decision IN ('shortlisted', 'approved', 'applied')").fetchone()[0]
     pipeline = [
         {"label": "Discovered", "count": found, "hint": "openings the search has stored"},
         {"label": "Shortlisted", "count": shortlisted, "hint": "picked to apply to, including those applied"},

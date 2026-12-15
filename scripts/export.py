@@ -135,7 +135,7 @@ def gather(con) -> dict:
 
     open_jobs = [dict(r) for r in con.execute(
         "SELECT id, company, title, location, location_tier, source, url, match_score, pre_score, decision, "
-        "COALESCE(match_score, pre_score) AS score FROM jobs WHERE decision IN ('new', 'shortlisted') "
+        "COALESCE(match_score, pre_score) AS score FROM jobs WHERE decision IN ('new', 'shortlisted', 'approved') "
         "ORDER BY score DESC, location_tier")]
     bands = [("Below 60", 0, 59), ("60-69", 60, 69), ("70-79", 70, 79), ("80-89", 80, 89), ("90+", 90, 1000)]
     tiers: dict[str, int] = {}
