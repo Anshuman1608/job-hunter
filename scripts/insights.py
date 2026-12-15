@@ -123,12 +123,12 @@ def feedback(con, search: dict) -> dict:
     """Compare the jobs the user went for with the ones they passed on. Suggestions only."""
     rows = [dict(r) for r in con.execute(
         "SELECT id, title, COALESCE(description, '') AS description, decision, pre_score, match_score FROM jobs "
-        "WHERE decision IN ('applied', 'shortlisted', 'skipped')")]
+        "WHERE decision IN ('applied', 'shortlisted', 'approved', 'skipped')")]
     chosen = [r for r in rows if r["decision"] != "skipped"]
     passed = [r for r in rows if r["decision"] == "skipped"]
     out = {
         "chosen": len(chosen), "passed": len(passed),
-        "note": "Chosen means applied or shortlisted; passed means skipped. These are observations from "
+        "note": "Chosen means applied, approved or shortlisted; passed means skipped. These are observations from "
                 "the user's own decisions, not instructions. Change the search profile only after showing the "
                 "user a suggestion and getting a yes, then run preview.py to see the effect.",
     }

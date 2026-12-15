@@ -93,7 +93,7 @@ def build_preferences(a) -> dict:
         "notice_period_days": a.notice_days,
         "company_blocklist": list(dict.fromkeys(a.block or [])),
         "company_wishlist": list(dict.fromkeys(a.wish or [])),
-        "sites": {"linkedin": "assisted"},
+        "sites": parse_sites(a.site, a.country),
         "followup_emails": "draft_only",
         "discreet": a.discreet,
     }
@@ -206,6 +206,53 @@ def plain_title(title: str, strip: list[str]) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9+#./& -]", " ", text)).strip(" -/&.")
 
 
+def site_queries(want: list[str], profile: dict, limit: int = 4) -> list[str]:
+    """What to type into a job site's search box: the roles asked for, else the role held now."""
+    picked = [re.sub(r"\s+", " ", t).strip() for t in [*(want or []), *_wanted_titles(profile)]]
+    if not any(picked):
+        picked = [re.sub(r"\s+", " ", t).strip() for t in _past_titles(profile)[:1]]
+    seen: dict[str, str] = {}
+    for t in picked:
+        if t and t.lower() not in seen:
+            seen[t.lower()] = t
+    return list(seen.values())[:limit]
+
+
+def default_sites(country: str) -> dict:
+    """LinkedIn everywhere, assisted. Naukri for India, where it is the main job board."""
+    chosen = {"linkedin": "assisted"}
+    if (country or "").strip().lower() in ("india", "bharat"):
+        chosen["naukri"] = "approve"
+    return chosen
+
+
+def parse_sites(entries: list[str] | None, country: str) -> dict:
+    chosen = default_sites(country)
+    for entry in entries or []:
+        site, _, mode = entry.partition("=")
+        site, mode = site.strip().lower(), (mode.strip().lower() or "assisted")
+        if not site:
+            raise SetupError(f'--site "{entry}" has no site name.')
+        if mode not in config.SITE_MODES:
+            raise SetupError(f'--site "{entry}": the mode must be one of {", ".join(config.SITE_MODES)}.')
+        chosen[site] = mode
+    return chosen
+
+
+def write_site(a) -> dict:
+    """Switch one job site on or off, or change how it applies, in preferences.json."""
+    target = config.config_dir() / "preferences.json"
+    if not target.exists():
+        raise SetupError("There is no preferences.json yet; run onboard.py preferences first.")
+    if a.mode not in config.SITE_MODES:
+        raise SetupError(f"--mode must be one of {', '.join(config.SITE_MODES)}.")
+    prefs = json.loads(target.read_text(encoding="utf-8"))
+    _keep_copy(target)
+    prefs.setdefault("sites", {})[a.site.strip().lower()] = a.mode
+    config._write(target, prefs)
+    return {"sites": prefs["sites"]}
+
+
 def build_search(preset_name: str, profile: dict, resume: str, want: list[str]) -> tuple[dict, dict]:
     """A search profile from a preset narrowed to the resume. Returns (profile, report)."""
     available = presets()
@@ -280,6 +327,8 @@ def build_search(preset_name: str, profile: dict, resume: str, want: list[str]) 
         "source_tags": base.get("source_tags", {}),
         "min_pre_score": base.get("min_pre_score", 45),
         "max_experience_gap_years": base.get("max_experience_gap_years", 3),
+        # plain search phrases for sites that are searched like a person would (LinkedIn, Naukri)
+        "site_queries": site_queries(want, profile),
     }
     report = {
         "preset": preset_name, "seniority_band": band["name"], "experience_years": years,
@@ -370,7 +419,14 @@ def main() -> int:
     p.add_argument("--min-score", type=int, default=70)
     p.add_argument("--max-per-run", type=int, default=10)
     p.add_argument("--max-age-days", type=int, default=21)
+    p.add_argument("--site", action="append", metavar="SITE=MODE",
+                   help="a job site and how to apply there (assisted, approve or off), e.g. naukri=approve; "
+                        "default: linkedin=assisted, plus naukri=approve in India")
     p.add_argument("--force", action="store_true")
+
+    t = sub.add_parser("site", help="switch a job site on or off, or change how it applies, in preferences")
+    t.add_argument("--site", required=True, help="linkedin, naukri, or another site's name")
+    t.add_argument("--mode", required=True, choices=config.SITE_MODES)
 
     sub.add_parser("presets", help="list the shipped search presets, best fit first")
 
@@ -383,7 +439,8 @@ def main() -> int:
     a = ap.parse_args()
     try:
         out = {"status": lambda: status(a.campaign), "preferences": lambda: write_preferences(a),
-               "presets": list_presets, "search": lambda: write_search(a)}[a.command]()
+               "presets": list_presets, "search": lambda: write_search(a),
+               "site": lambda: write_site(a)}[a.command]()
     except (SetupError, config.ConfigError) as e:
         print(json.dumps({"error": str(e)}, indent=2, ensure_ascii=False))
         return 1

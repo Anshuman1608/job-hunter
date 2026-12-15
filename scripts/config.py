@@ -52,6 +52,11 @@ PREF_DEFAULTS = {
     "followup_emails": "draft_only",
     "discreet": False,
 }
+# How a job site in preferences["sites"] is used (see gate.py):
+#   assisted  found and filled by Claude; the user clicks the final button
+#   approve   Claude clicks the final button after Claude Code asks the user and they say yes
+#   off       not searched and never applied on
+SITE_MODES = ("assisted", "approve", "off")
 SEARCH_DEFAULTS = {
     "titles": {"strong": [], "related": [], "base": [], "exclude": [], "labels": {}},
     "seniority": {"target": [], "stretch": [], "below": []},
@@ -62,6 +67,7 @@ SEARCH_DEFAULTS = {
     "source_tags": {},
     "min_pre_score": 45,
     "max_experience_gap_years": 3,
+    "site_queries": [],
 }
 # Mail providers: IMAP server, and where the user creates a password for an app to read mail.
 MAIL_PROVIDERS = {
@@ -456,7 +462,8 @@ PROFILE_KEYS = {"config_version", "name", "email", "phone", "location", "links",
                 "current_company", "current_title", "summary", "highlights", "skills", "experience", "education",
                 "certifications", "languages", "target_roles", "confirmed_by_user"}
 SEARCH_KEYS = {"config_version", "generated_from", "titles", "seniority", "keywords", "keyword_full_marks",
-               "review_min_weight", "vocabulary", "source_tags", "min_pre_score", "max_experience_gap_years"}
+               "review_min_weight", "vocabulary", "source_tags", "min_pre_score", "max_experience_gap_years",
+               "site_queries"}
 ANSWER_KEYS = {"config_version", "answers", "ask_user", "never_answer_without_asking"}
 
 
@@ -472,7 +479,10 @@ def check_prefs(p: dict, c: _Checker, file="preferences.json") -> None:
     c.number(p.get("notice_period_days"), file, "notice_period_days", 0, whole=True, optional=True)
     c.strings(p.get("company_blocklist"), file, "company_blocklist")
     c.strings(p.get("company_wishlist"), file, "company_wishlist")
-    c.expect(isinstance(p.get("sites"), dict), file, "sites", "must be an object of site name to mode")
+    if c.expect(isinstance(p.get("sites"), dict), file, "sites", "must be an object of site name to mode"):
+        for site, mode in p["sites"].items():
+            c.expect(mode in SITE_MODES, file, f"sites.{site}",
+                     "must be " + ", ".join(f'"{m}"' for m in SITE_MODES))
     c.expect(isinstance(p.get("discreet"), bool), file, "discreet", "must be true or false")
     for key in ("approved_domains", "submit_words"):
         if key in p:
@@ -565,6 +575,7 @@ def check_search(s: dict, c: _Checker, file="searches/default.json") -> None:
     if c.expect(isinstance(tags, dict), file, "source_tags", "must map a source name to its tags"):
         for source, values in tags.items():
             c.strings(values, file, f"source_tags.{source}")
+    c.strings(s.get("site_queries", []), file, "site_queries")
 
 
 def check_answers(a: dict, c: _Checker, file="answers.json") -> None:

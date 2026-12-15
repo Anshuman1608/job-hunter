@@ -32,6 +32,7 @@ import salary
 from matching import Blocklist, LocationMatcher, PreScorer, TitleFilter
 from sources.ats import ATS
 from sources.boards import BOARDS
+from sources.sites import SITES
 
 WISHLIST_BONUS = 5       # pre-score points for a company on company_wishlist
 REVIEW_CAP = 15          # most 'review' jobs stored per run
@@ -135,7 +136,7 @@ class Screen:
                 drops["location"] += 1; discard(j, "location", "LOCATION_INELIGIBLE"); continue
             if self.blocklist.blocks(j["company"]):
                 drops["blocklist"] += 1; discard(j, "blocklist", "COMPANY_BLOCKLISTED"); continue
-            if j["source"] in BOARDS and j["posted"]:  # company boards list only live openings
+            if (j["source"] in BOARDS or j["source"] in SITES) and j["posted"]:  # company boards list only live openings
                 if (today - dt.date.fromisoformat(j["posted"])).days > self.max_age:
                     drops["too_old"] += 1; discard(j, "age", "POSTING_TOO_OLD", j["posted"]); continue
             scored = self.scorer.score(j["title"], j["description"], level, place)
@@ -218,6 +219,78 @@ def fetch(wanted: set[str], companies: dict, search: dict, keep_for) -> tuple[li
     return raw, fetched, errors, states
 
 
+def store(con, candidates: list[dict], campaign: str, dry_run: bool, discard, drops: dict) -> tuple[list, list, list]:
+    """Store screened candidates that are new; note reposts and changed descriptions of known ones.
+
+    Shared by the feed search and by site_search.py (LinkedIn, Naukri). Returns (added, changed, reposted).
+    The caller owns the transaction.
+    """
+    added, changed, reposted = [], [], []
+    for c in sorted(candidates, key=lambda c: (-c["pre_score"], c["tier"])):
+        known = con.execute("SELECT id, company, title, url, closed_at, match_notes FROM jobs "
+                            "WHERE dedupe_key = ? OR url = ?", (c["key"], c["url"])).fetchone()
+        if known and known["closed_at"] and known["url"] != c["url"]:
+            # the same role at the same place, posted again under a new address
+            drops["already_in_tracker"] += 1
+            discard(c, "dedupe", "ALREADY_IN_TRACKER", "reposted")
+            reposted.append({"job_id": known["id"], "company": known["company"], "title": known["title"]})
+            if not dry_run:
+                note = "; ".join(n for n in (known["match_notes"], f"reposted {db.now()[:10]}") if n)
+                con.execute("UPDATE jobs SET url = ?, posted_date = ?, closed_at = NULL, missing_fetches = 0, "
+                            "board = COALESCE(?, board), match_notes = ? WHERE id = ?",
+                            (c["url"], c["posted"], c.get("board"), note, known["id"]))
+                if hygiene.note_change(con, known["id"], c["description"]):
+                    changed.append({"job_id": known["id"], "company": known["company"], "title": known["title"]})
+            continue
+        if known:
+            drops["already_in_tracker"] += 1
+            discard(c, "dedupe", "ALREADY_IN_TRACKER")
+            if not dry_run:
+                if c.get("board"):
+                    con.execute("UPDATE jobs SET board = COALESCE(board, ?) WHERE id = ?", (c["board"], known["id"]))
+                if hygiene.note_change(con, known["id"], c["description"]):
+                    changed.append({"job_id": known["id"], "company": known["company"], "title": known["title"]})
+            continue
+        job_id = None
+        earlier = hygiene.earlier_posting(con, c["company"], c["title"])
+        if earlier:
+            seen = f"reposted; first seen {earlier['first_seen'][:10]}"
+            if earlier["applied_at"]:
+                seen += f", you applied to that posting on {earlier['applied_at'][:10]} ({earlier['status']})"
+            c["notes"] = "; ".join(n for n in (c["notes"], seen) if n)
+            reposted.append({"job_id": None, "company": c["company"], "title": c["title"],
+                             "earlier_job_id": earlier["id"]})
+        pay = c.get("pay") or {}
+        if not dry_run:
+            job_id = con.execute(
+                "INSERT INTO jobs (company, title, location, remote, url, source, description, posted_date, "
+                "salary, match_notes, decision, dedupe_key, first_seen, pre_score, location_tier, "
+                "campaign, eligibility, eligibility_reason, board, description_hash, repost_of, "
+                "salary_min, salary_max, salary_currency, salary_period) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (c["company"], c["title"], c["location"], int(c["remote"]), c["url"], c["source"],
+                 c["description"], c["posted"], c["salary"], c["notes"] or None, c["decision"], c["key"],
+                 db.now(), c["pre_score"], c["tier"], campaign, c["eligibility"],
+                 c["eligibility_reason"], c.get("board"), hygiene.description_hash(c["description"]),
+                 earlier["id"] if earlier else None, pay.get("min"), pay.get("max"), pay.get("currency"),
+                 pay.get("period"))).lastrowid
+        added.append({"job_id": job_id, "pre_score": c["pre_score"], "company": c["company"],
+                      "title": c["title"], "location": c["location"], "tier": c["tier_label"],
+                      "source": c["source"], "notes": c["notes"], "url": c["url"],
+                      "decision": c["decision"], "eligibility": c["eligibility"]})
+    return added, changed, reposted
+
+
+def browser_sites(cfg) -> dict:
+    """Sites read in the user's own browser rather than fetched here (LinkedIn, Naukri)."""
+    from sources import sites
+    chosen = sites.enabled(cfg)
+    if not chosen:
+        return {}
+    return {"sites": chosen, "next": "These are read in the browser: site_search.py plan, then "
+                                     "site_search.py import with the cards read from each page."}
+
+
 def load_companies() -> dict:
     """The shipped company boards plus the user's own (config/companies.local.json)."""
     companies = config._read(config.shipped_companies())
@@ -269,66 +342,10 @@ def main() -> int:
 
     # ---- store what is new
     con = db.connect()
-    added = []
-    changed, reposted = [], []
     upkeep = {"closed": [], "reopened": [], "suspect": [], "incomplete": []}
     try:
         with con:
-            for c in sorted(candidates, key=lambda c: (-c["pre_score"], c["tier"])):
-                known = con.execute("SELECT id, company, title, url, closed_at, match_notes FROM jobs "
-                                    "WHERE dedupe_key = ? OR url = ?", (c["key"], c["url"])).fetchone()
-                if known and known["closed_at"] and known["url"] != c["url"]:
-                    # the same role at the same place, posted again under a new address
-                    drops["already_in_tracker"] += 1
-                    discard(c, "dedupe", "ALREADY_IN_TRACKER", "reposted")
-                    reposted.append({"job_id": known["id"], "company": known["company"], "title": known["title"]})
-                    if not args.dry_run:
-                        note = "; ".join(n for n in (known["match_notes"], f"reposted {db.now()[:10]}") if n)
-                        con.execute("UPDATE jobs SET url = ?, posted_date = ?, closed_at = NULL, missing_fetches = 0, "
-                                    "board = COALESCE(?, board), match_notes = ? WHERE id = ?",
-                                    (c["url"], c["posted"], c.get("board"), note, known["id"]))
-                        if hygiene.note_change(con, known["id"], c["description"]):
-                            changed.append({"job_id": known["id"], "company": known["company"],
-                                            "title": known["title"]})
-                    continue
-                if known:
-                    drops["already_in_tracker"] += 1
-                    discard(c, "dedupe", "ALREADY_IN_TRACKER")
-                    if not args.dry_run:
-                        if c.get("board"):
-                            con.execute("UPDATE jobs SET board = COALESCE(board, ?) WHERE id = ?",
-                                        (c["board"], known["id"]))
-                        if hygiene.note_change(con, known["id"], c["description"]):
-                            changed.append({"job_id": known["id"], "company": known["company"],
-                                            "title": known["title"]})
-                    continue
-                job_id = None
-                earlier = hygiene.earlier_posting(con, c["company"], c["title"])
-                if earlier:
-                    seen = f"reposted; first seen {earlier['first_seen'][:10]}"
-                    if earlier["applied_at"]:
-                        seen += f", you applied to that posting on {earlier['applied_at'][:10]} ({earlier['status']})"
-                    c["notes"] = "; ".join(n for n in (c["notes"], seen) if n)
-                    reposted.append({"job_id": None, "company": c["company"], "title": c["title"],
-                                     "earlier_job_id": earlier["id"]})
-                pay = c.get("pay") or {}
-                if not args.dry_run:
-                    job_id = con.execute(
-                        "INSERT INTO jobs (company, title, location, remote, url, source, description, posted_date, "
-                        "salary, match_notes, decision, dedupe_key, first_seen, pre_score, location_tier, "
-                        "campaign, eligibility, eligibility_reason, board, description_hash, repost_of, "
-                        "salary_min, salary_max, salary_currency, salary_period) "
-                        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                        (c["company"], c["title"], c["location"], int(c["remote"]), c["url"], c["source"],
-                         c["description"], c["posted"], c["salary"], c["notes"] or None, c["decision"], c["key"],
-                         db.now(), c["pre_score"], c["tier"], cfg.campaign, c["eligibility"],
-                         c["eligibility_reason"], c.get("board"), hygiene.description_hash(c["description"]),
-                         earlier["id"] if earlier else None, pay.get("min"), pay.get("max"), pay.get("currency"),
-                         pay.get("period"))).lastrowid
-                added.append({"job_id": job_id, "pre_score": c["pre_score"], "company": c["company"],
-                              "title": c["title"], "location": c["location"], "tier": c["tier_label"],
-                              "source": c["source"], "notes": c["notes"], "url": c["url"],
-                              "decision": c["decision"], "eligibility": c["eligibility"]})
+            added, changed, reposted = store(con, candidates, cfg.campaign, args.dry_run, discard, drops)
             if not args.dry_run:
                 hygiene.adopt_boards(con, companies, ATS)
                 upkeep = hygiene.record_sources(con, states)
@@ -357,6 +374,7 @@ def main() -> int:
         "reopened": upkeep["reopened"],
         "reposted": reposted,
         "changed_since_scored": changed,
+        "browser_sites": browser_sites(cfg),
         "top": new[:args.top],
         "review": [a for a in added if a["decision"] == "review"],
     }

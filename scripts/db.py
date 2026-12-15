@@ -70,7 +70,8 @@ def transition_problem(old: str | None, new: str) -> str | None:
     return None
 
 
-JOB_DECISIONS = ("new", "review", "shortlisted", "skipped", "applied")
+# approved: the user approved applying (from the web app or the chat); the next run applies to it.
+JOB_DECISIONS = ("new", "review", "shortlisted", "approved", "skipped", "applied")
 ELIGIBILITY = ("eligible", "check", "ineligible")
 RUN_TYPES = ("full", "search", "check", "apply", "scheduled")
 ATTEMPT_MINUTES = 30          # how long a prepared submission attempt stays usable
@@ -105,7 +106,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     salary TEXT,
     match_score INTEGER,
     match_notes TEXT,
-    decision TEXT NOT NULL DEFAULT 'new',      -- new | review | shortlisted | skipped | applied
+    decision TEXT NOT NULL DEFAULT 'new',      -- new | review | shortlisted | approved | skipped | applied
     skip_reason TEXT,
     dedupe_key TEXT NOT NULL UNIQUE,
     first_seen TEXT NOT NULL

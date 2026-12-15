@@ -12,7 +12,9 @@ Rules:
   * With a prepared attempt, a submit click raises a prompt naming the company and role.
     The approval is given to Claude Code, not to the model, and covers that one click.
   * On a site marked "assisted" in preferences the submit click is always denied: the user
-    clicks it themselves.
+    clicks it themselves. A site marked "off" is not used at all, so it is denied too.
+  * On sites where one "Apply" click sends the application (Naukri), that click is treated as
+    the submit click, unless its label says it only leads to the company's own site.
   * Opening a page outside the known job sites raises a prompt.
 
 What this cannot do: it reads the description of the element being clicked, so a submit
@@ -44,6 +46,13 @@ SOURCE_DOMAINS = ["remotive.com", "remoteok.com", "arbeitnow.com", "himalayas.ap
                   "glassdoor.com", "xing.com", "stepstone.de", "seek.com.au", "reed.co.uk", "welcometothejungle.com"]
 LOCAL_HOSTS = ("localhost", "127.0.0.1", "[::1]")
 
+SITE_MODES = config.SITE_MODES     # assisted | approve | off, explained in config.py
+# Sites where the first "Apply" click is the whole application: the site sends the user's
+# stored profile at once. Those clicks need the same approval as a submit button.
+ONE_CLICK_APPLY = ["naukri.com"]
+# "Apply on company site" and the like only lead elsewhere; they send nothing.
+EXTERNAL_APPLY = re.compile(r"company('?s)? (career )?(site|website|page)|\bexternal\b|\bon company\b", re.I)
+
 # The final button of an application form.
 SUBMIT = re.compile(
     r"\bsubmit\b|\bsend (my |your |the )?application\b|\b(complete|finish|confirm|file) (my |your |the )?application\b|"
@@ -70,12 +79,28 @@ def _within(host: str, domain: str) -> bool:
     return bool(domain) and (host == domain or host.endswith("." + domain))
 
 
+def site_of(prefs: dict, host: str) -> tuple[str, str] | None:
+    """(site name, mode) of the site in preferences that this host belongs to, if any."""
+    for site, mode in (prefs.get("sites") or {}).items():
+        if site and host and (_within(host, site) or site.lower() in host.split(".")):
+            return site, mode
+    return None
+
+
 def assisted_site(prefs: dict, host: str) -> str | None:
     """The name of the 'assisted' site this host belongs to, if any."""
-    for site, mode in (prefs.get("sites") or {}).items():
-        if mode == "assisted" and site and (_within(host, site) or site.lower() in host.split(".")):
-            return site
-    return None
+    found = site_of(prefs, host)
+    return found[0] if found and found[1] == "assisted" else None
+
+
+def off_site(prefs: dict, host: str) -> str | None:
+    """The name of a site the user turned off ("off" in preferences) that this host belongs to."""
+    found = site_of(prefs, host)
+    return found[0] if found and found[1] == "off" else None
+
+
+def one_click_apply(host: str) -> bool:
+    return any(_within(host, d) for d in ONE_CLICK_APPLY)
 
 
 def approved(host: str, prefs: dict, con) -> bool:
@@ -124,7 +149,11 @@ def _submit_decision(con, prefs: dict, attempt, what: str) -> tuple[str, str]:
         return "deny", (f"Blocked: {what} would submit something, and no application has been prepared. "
                         "Run `tracker.py prepare-apply --job-id N` first; it checks the job and opens an attempt. "
                         "If this is not an application form, tell the user what you were trying to do.")
-    site = assisted_site(prefs, attempt["domain"] or host_of(attempt["url"]))
+    host = attempt["domain"] or host_of(attempt["url"])
+    off = off_site(prefs, host)
+    if off:
+        return "deny", f"{off} is turned off in preferences: nothing is applied there."
+    site = assisted_site(prefs, host)
     if site:
         return "deny", (f"{site} is an assisted site: the user clicks the final button themselves. "
                         "Tell them the form is ready to check and submit.")
@@ -168,6 +197,12 @@ def decide(tool_name: str, tool_input: dict, con=None) -> tuple[str, str] | None
                 return "deny", ("Blocked while an application is prepared: this click has no description. Repeat it "
                                 "with `element` set to the control's visible label, so the submit check can read it.")
             kind = kind_of_click(label, prefs.get("submit_words") or [])
+            if kind == "apply" and attempt is not None and EXTERNAL_APPLY.search(label):
+                return None                    # leads to the company's own form; sends nothing
+            if (kind == "apply" and attempt is not None
+                    and one_click_apply(attempt["domain"] or host_of(attempt["url"]))):
+                # one click on this site sends the stored profile as the application
+                return _submit_decision(con, prefs, attempt, f'a click on "{label[:80]}", which applies at once')
             if kind == "apply" and attempt is not None and not attempt["opened_at"]:
                 # the first "Apply" click opens the form; any later one may be the form's last button
                 con.execute("UPDATE submission_attempts SET opened_at = ? WHERE id = ?", (db.now(), attempt["id"]))
