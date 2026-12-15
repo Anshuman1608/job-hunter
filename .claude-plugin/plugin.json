@@ -12,7 +12,9 @@
     "job-search",
     "resume",
     "applications",
-    "tracker"
+    "tracker",
+    "linkedin",
+    "naukri"
   ],
   "mcpServers": "./plugin.mcp.json"
 }

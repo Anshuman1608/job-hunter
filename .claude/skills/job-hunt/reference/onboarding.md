@@ -19,10 +19,11 @@ Used by `/job-hunt setup` (a new user) and `/job-hunt profile` (the resume chang
    - Companies never to apply to (their current employer, usually), and any they would love.
    - Whether the search is discreet (default yes).
    - The mailbox to read replies from (optional; can be added later).
+   - Whether to use LinkedIn and, for someone in India, Naukri, and how: `assisted` (they press submit themselves) or `approve` (you submit after their yes); see [job-sites.md](job-sites.md). Mention once that both sites' terms restrict automated use. If they don't say, keep the defaults (LinkedIn assisted; Naukri approve, India only).
 
    Add the roles they want to `profile.json` as `target_roles`. If the user states a fact the resume lacks ("I also know Terraform"), add it to the profile and list it under `confirmed_by_user` with today's date: `{"item": "Terraform", "date": "2026-12-11"}`. Never add to that list on your own judgement.
 
-4. **Write the preferences**: `uv run python scripts/onboard.py preferences --country "<country>" --city "<city>" ...` (`--help` lists every flag; a city with several spellings is `--city "Bengaluru=bengaluru,bangalore"`). It also creates `config/answers.json` if there is none.
+4. **Write the preferences**: `uv run python scripts/onboard.py preferences --country "<country>" --city "<city>" ...` (`--help` lists every flag; a city with several spellings is `--city "Bengaluru=bengaluru,bangalore"`). Add `--site linkedin=assisted` / `--site naukri=off` for the sites they chose; with none, the defaults for their country apply. It also creates `config/answers.json` if there is none. The user can also do steps 1 and 4 in the web app's Setup page; `onboard.py status` shows what is done.
 
 5. **Choose a preset**: `uv run python scripts/onboard.py presets` lists the shipped starting points, best fit first. Pick by reading the descriptions against the roles the user wants. If none fits the field, use `none`: the search profile is then built from the profile alone.
 

@@ -28,6 +28,11 @@
       "Bash(uv run python scripts/search.py *)",
       "Bash(uv run python scripts/search.py)",
       "Bash(uv run python scripts/secrets_setup.py check)",
+      "Bash(uv run python scripts/site_search.py describe *)",
+      "Bash(uv run python scripts/site_search.py extractor *)",
+      "Bash(uv run python scripts/site_search.py import *)",
+      "Bash(uv run python scripts/site_search.py plan *)",
+      "Bash(uv run python scripts/site_search.py plan)",
       "Bash(uv run python scripts/tailor.py *)",
       "Bash(uv run python scripts/tracker.py *)",
       "PowerShell(uv run python scripts/calendar_export.py)",
@@ -57,6 +62,11 @@
       "PowerShell(uv run python scripts/search.py *)",
       "PowerShell(uv run python scripts/search.py)",
       "PowerShell(uv run python scripts/secrets_setup.py check)",
+      "PowerShell(uv run python scripts/site_search.py describe *)",
+      "PowerShell(uv run python scripts/site_search.py extractor *)",
+      "PowerShell(uv run python scripts/site_search.py import *)",
+      "PowerShell(uv run python scripts/site_search.py plan *)",
+      "PowerShell(uv run python scripts/site_search.py plan)",
       "PowerShell(uv run python scripts/tailor.py *)",
       "PowerShell(uv run python scripts/tracker.py *)"
     ]

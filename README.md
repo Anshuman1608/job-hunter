@@ -14,6 +14,8 @@
 - [Setup](#setup)
 - [The `/job-hunt` commands](#the-job-hunt-commands)
 - [A typical run](#a-typical-run)
+- [LinkedIn and Naukri](#linkedin-and-naukri)
+- [The web app](#the-web-app)
 - [The tracker: dashboard and workbook](#the-tracker-dashboard-and-workbook)
 - [Configuration](#configuration)
 - [Running the scripts directly](#running-the-scripts-directly)
@@ -27,10 +29,11 @@
 
 | | |
 |---|---|
-| **Finds jobs** | Searches about 100 company career boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee) and five remote job boards, then filters by title, location and experience. Add any company on those platforms by its careers page address. |
+| **Finds jobs** | Searches about 100 company career boards (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee), five remote job boards, and LinkedIn and Naukri in your own signed-in browser, then filters by title, location and experience. Add any company on those platforms by its careers page address. |
 | **Keeps the list honest** | Notices when a posting has closed, been reposted, or changed since it was scored, and never offers a closed one. |
 | **Scores them** | A rule-based estimate first, then Claude reads the full posting and gives a match score with the reasons and the main gap. |
-| **Applies** | Fills application forms in a real Chrome window through Playwright. You approve each submission before it is sent. |
+| **Applies** | Fills application forms in a real Chrome window through Playwright, including LinkedIn Easy Apply and Naukri. You approve each submission before it is sent. |
+| **Web app** | A local React app for setup (upload your resume, choose where you want to work and which sites to use), reviewing and approving jobs, and keeping applications up to date. |
 | **Tracks** | One local database feeds an Excel workbook with a sheet per month and an interactive dashboard. |
 | **Reads replies** | Opens your mailbox read-only, finds mail about your applications, updates their status and saves recruiter contacts. |
 | **Follows up** | Flags quiet applications, drafts follow-up emails, writes interview prep notes, and reports which skills good-fit jobs ask for that your resume lacks. |
@@ -59,7 +62,7 @@ The database is the single source of truth. The workbook and the dashboard are r
 
 - [Claude Code](https://claude.com/claude-code)
 - Python 3.12 or newer, and [uv](https://docs.astral.sh/uv/)
-- Node.js 18 or newer (for `npx`, which starts the browser server) and Google Chrome
+- Node.js 18 or newer (for `npx`, which starts the browser server, and to build the web app) and Google Chrome
 - A mailbox that allows IMAP with an app password (Gmail, Outlook, Yahoo, iCloud, Fastmail, Zoho, or any IMAP server), if you want reply sync
 
 No API keys are needed. The same files work on Windows, macOS and Linux; on Linux the mailbox password needs a desktop keyring (GNOME Keyring or KWallet).
@@ -157,6 +160,9 @@ Type these in Claude Code, inside this folder.
 | `/job-hunt setup` | First-time setup, as above. Safe to run again. |
 | `/job-hunt search` | Search and score only. Shows the shortlist and does not apply. |
 | `/job-hunt apply <url or job id>` | Apply to one job and track it. Job ids are shown on the dashboard. |
+| `/job-hunt apply approved` | Apply to the jobs you approved in the web app, best match first, up to your per-run limit. Each submission still asks you. |
+| `/job-hunt sites` | Shows how LinkedIn and Naukri are set up (`assisted`, `approve` or `off`) and changes it when you ask. |
+| `/job-hunt web` | Reminds you how to start the web app. |
 | `/job-hunt check` | Read your mailbox for replies, update statuses and contacts, rebuild the tracker. |
 | `/job-hunt status` | Numbers so far, then interviews, deadlines and follow-ups that are due. |
 | `/job-hunt followup` | Draft follow-up emails for applications that have gone quiet. Drafts only; nothing is sent. |
@@ -194,6 +200,46 @@ You can also just say what happened, with or without the command:
 6. **Shows a shortlist:** match score, company, role, location, why it fits, the main gap, and a link.
 7. **Applies** to the ones you pick, one at a time, showing you what will be sent. The final submit click raises Claude Code's own permission prompt, naming the company and role.
 8. **Rebuilds** the workbook and dashboard and gives a short report: applied, failed (with links so you can finish by hand), skipped, next actions.
+
+## LinkedIn and Naukri
+
+> **Read this first.** LinkedIn's [User Agreement](https://www.linkedin.com/legal/user-agreement) and Naukri's terms and conditions restrict automated access, scraping and bots. Using this tool on them, even at a person's pace and with your approval for each step, may conflict with those terms, and the sites can restrict or close accounts they see as automated. You decide whether to use them; both can be turned off in one step. This project is not affiliated with either site.
+
+Neither site has a public jobs feed, so they are handled differently from the boards above:
+
+- **Searching.** `site_search.py plan` builds search pages from your target roles, cities, remote preference, experience and posting age. Claude opens them in the visible Chrome window, where you sign in yourself, and runs a small script that only reads the job cards on the page (`scripts/sources/extract/`). The results go through the same filters, scoring and duplicate checks as every other source. Claude reads a few pages per run, stops at any "are you human" check, and never types your password.
+- **Applying.** Each site has a mode in `config/preferences.json`, set during setup, in the web app, or with `uv run python scripts/onboard.py site --site linkedin --mode assisted`:
+
+| Mode | What happens |
+|---|---|
+| `assisted` (LinkedIn's default) | Claude fills the Easy Apply steps and stops at the review page. You press "Submit application" yourself; the gate refuses that click from Claude. |
+| `approve` (Naukri's default, for people in India) | Claude fills what is needed and presses submit only after you say yes to that application. On Naukri the first "Apply" click often sends your application at once, using the resume on your Naukri profile, so the gate treats that click as the submission and asks you first. |
+| `off` | The site is not searched, and the tracker and the gate refuse applications there. |
+
+When a LinkedIn or Naukri listing sends you to the employer's own form ("Apply on company site"), Claude moves the application to that page with `tracker.py attempt-form`, and the rules for that site apply. Jobs LinkedIn or Naukri already mark as applied are skipped.
+
+The page layouts of both sites change from time to time. The read-only scripts look for job links first and use several fallbacks for each field; if a site changes so much that nothing is found, Claude says so and carries on with the other sources.
+
+## The web app
+
+A local alternative to typing commands, for the parts that are easier with a screen:
+
+```
+uv run python scripts/web.py
+```
+
+The first start builds the app (`npm install` and `npm run build` in `web/`, so Node.js 18 or newer is needed), then opens `http://127.0.0.1:8765/#key=...` in your browser. It listens on this computer only, and every request needs the key in that address, which changes each start; the server also refuses requests that name another host.
+
+| Page | What you can do |
+|---|---|
+| Overview | What needs you (interviews, overdue tasks, quiet applications), headline numbers, and the next commands to paste into Claude Code. |
+| Jobs | Review new jobs, read descriptions, shortlist, skip (with a reason, which feeds `/job-hunt feedback`) or **approve to apply**. |
+| Applications | Change a status, set the next action, and read the history, emails and interviews for each application. |
+| Setup | Upload your resume (PDF, DOCX, TXT), set country, cities, remote preference, salary, notice period, limits and blocklist, choose LinkedIn and Naukri modes, and open the LinkedIn and Naukri searches built for you. |
+
+The web app never submits an application and never drives a browser. Approving a job only marks it; `/job-hunt apply approved` in Claude Code does the applying, with your yes for each submission. Writing your profile from the resume also stays in Claude Code (`/job-hunt setup`), because it checks every fact against the resume.
+
+For front-end work: `uv run python scripts/web.py --dev` starts only the API, and `npm run dev` in `web/` serves the app with live reload; add the `#key=...` that `web.py` prints to the address. `npm test` runs the front-end tests.
 
 ## The tracker: dashboard and workbook
 
@@ -240,6 +286,10 @@ Everything Claude runs, you can run. Output is JSON unless noted.
 # Search
 uv run python scripts/search.py --dry-run        # show what would be stored
 uv run python scripts/search.py                  # fetch, filter, pre-score, store
+uv run python scripts/site_search.py plan        # LinkedIn and Naukri pages to read in the browser
+uv run python scripts/site_search.py import --site naukri --file data/inbox/naukri-1.json   # store what the extractor read
+uv run python scripts/onboard.py site --site naukri --mode off   # change a site's mode
+uv run python scripts/web.py                     # the local web app
 
 # Config
 uv run python scripts/config.py validate         # check the config files
@@ -286,10 +336,11 @@ uv run python scripts/scheduled.py last          # what the last check found
 
 # Tests and demo
 uv run pytest                                    # the whole suite: offline, no real mailbox, real data untouched
+cd web && npm ci && npm test                     # the web app's tests, including the LinkedIn and Naukri page readers
 uv run python tests/make_demo.py                 # demo dashboard in data/demo, real data untouched
 ```
 
-Tracker commands: `init`, `backup`, `add-job`, `score-job`, `decide-job`, `jobs`, `job`, `prepare-apply`, `cancel-attempt`, `apply`, `set-status`, `set-next`, `note`, `add-contact`, `add-email`, `add-interview`, `interview-outcome`, `list`, `show`, `find`, `companies`, `contacts`, `stats`, `due`, `meta`, `run-start`, `run-end`, `runs`, `log-run`.
+Tracker commands: `init`, `backup`, `add-job`, `score-job`, `decide-job`, `jobs`, `job`, `prepare-apply`, `attempt-form`, `cancel-attempt`, `apply`, `set-status`, `set-next`, `note`, `add-contact`, `add-email`, `add-interview`, `interview-outcome`, `list`, `show`, `find`, `companies`, `contacts`, `stats`, `due`, `meta`, `run-start`, `run-end`, `runs`, `log-run`.
 
 ## Safety rules
 
@@ -297,7 +348,7 @@ The skill holds Claude to these on every run, and the ones marked **in code** ar
 
 - **Only true statements.** Anything written on a form, cover letter or email comes from your profile or your saved answers. If the answer is not there, Claude asks you. **In code:** the profile is checked against your resume text, and anything the resume does not say must be confirmed by you.
 - **You approve every submission.** **In code:** a hook runs before every browser action. A click on a submit button is refused unless the job was first checked by `tracker.py prepare-apply` (not a duplicate, not blocklisted, not skipped or ineligible, under the per-run limit), and then Claude Code itself asks you, naming the company and role. Your yes covers that one click.
-- **Assisted sites stay assisted.** On sites you mark `assisted` (LinkedIn by default), Claude fills the form and you click submit. **In code:** the hook refuses the submit click there.
+- **Assisted sites stay assisted, and off sites stay off.** On sites you mark `assisted` (LinkedIn by default), Claude fills the form and you click submit. **In code:** the hook refuses the submit click there, refuses any submission on a site marked `off`, and treats Naukri's one-click Apply as a submission that needs your yes.
 - **Known sites only.** **In code:** opening a page outside the job sources, the known hiring platforms and the sites of stored jobs asks you first.
 - **You handle** logins, CAPTCHAs, one-time codes, and anything asking for money or identity documents.
 - **Mail is read-only.** Nothing is sent, moved, deleted or marked as read. Follow-ups are drafts for you to send.
@@ -323,7 +374,7 @@ What the submission gate cannot do: it recognises a submit button by its label (
 
 - Applications go out under your name. Read what will be sent before you approve it.
 - The tool is built for a considered search: a per-run limit, a minimum match score, and approval for each application. It is not for mass applying, and the limits are there to keep it that way.
-- Respect each site's terms. Sites that do not allow automation should be marked `assisted` in preferences, so that you click submit yourself; LinkedIn is marked that way by default.
+- Respect each site's terms. LinkedIn's and Naukri's terms restrict automated access (see [LinkedIn and Naukri](#linkedin-and-naukri)); using this tool there is your decision, and you can turn either off. Sites that do not allow automation should at least be marked `assisted` in preferences, so that you click submit yourself; LinkedIn is marked that way by default.
 - The job sources are public feeds, fetched a few times a day at most. Do not point the search at sites that forbid it.
 - If you are searching quietly, keep `discreet` on in preferences: nothing is posted publicly either way, and with it on Claude also avoids anything visible to your network, such as "open to work" settings.
 
@@ -340,7 +391,9 @@ config/                    example configs and the company board list
 presets/                   starting points for a search, one per field; add your own as a JSON file
 scripts/                   search, tracker, onboarding, mail sync, the gate, insights, exports,
                            resume variants, calendar files, the daily check
-  sources/                 one module per kind of job source
+  sources/                 one module per kind of job source; sites.py and extract/ for LinkedIn and Naukri
+  web.py                   the local web app's server
+web/                       the web app (React, Vite, TypeScript)
 tests/                     the test suite, recorded postings it runs on, and the demo builder
 docs/technical.html        how the first version was built
 .claude-plugin/            the plugin manifest and the marketplace entry
@@ -367,5 +420,7 @@ plan.html                  the plan for the next version
 | Resume variants, calendar files, search feedback, contact notes | Working; tested with made-up data, new in this version |
 | Daily unattended check | Working on Windows. The macOS and Linux notification and scheduler commands are written but have not been run on those systems |
 | Applying through the browser | Built; reliability varies by site, and forms that fail are reported with a link so you can finish by hand |
+| LinkedIn and Naukri | Built and tested against copies of their page markup. Not yet run against the live sites, whose layouts change; expect to adjust the readers in `scripts/sources/extract/` after the first real run |
+| Web app | Working in tests (server routes and the pages, with made-up data) |
 
 Not built: Workday boards (its unofficial endpoint refused automated requests when tried), Adzuna (needs an API key), sending email, writing to a calendar account, looking people up online, and paid job APIs. Resume variants are a plain DOCX layout, not a copy of your own resume's design.
